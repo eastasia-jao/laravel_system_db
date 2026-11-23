@@ -102,11 +102,9 @@ class SalesController extends Controller
                     'user_id' => auth()->id(),
                     'store_hub_id' => $request->store_hub_id,
                     'channel_type' => $channel,
-                    'order_number' => auth()->user()?->role === 'sales_marketing_staff'
+                    'order_number' => in_array($normalizedChannel, ['walk_in', 'online', 'wholesale'], true)
                         ? $this->resolveOrderNumber($normalizedChannel)
-                        : ($normalizedChannel === 'walk_in'
-                            ? $this->resolveOrderNumber($normalizedChannel)
-                            : ($request->input('order_number') ?? 'POS-'.time())),
+                        : ($request->input('order_number') ?? 'POS-'.time()),
                     'customer_name' => $request->customer_name ?? 'Walk-In Customer',
                     'order_date' => $request->order_date,
                     'date_of_arrangement' => $request->date_of_arrangement,
@@ -338,16 +336,13 @@ class SalesController extends Controller
             ]);
         }
         $isTiktok = $channel === 'tiktok';
-        $isSalesMarketing = auth()->user()?->role === 'sales_marketing_staff';
-        $orderNumber = $channel === 'walk_in'
+        $orderNumber = in_array($channel, ['walk_in', 'online', 'wholesale'], true)
             ? $this->resolveOrderNumber($channel)
             : ($channel === 'tiktok'
             ? $request->input('order_number')
             : (in_array($channel, ['shopee', 'lazada'], true)
                 ? ($request->filled('order_number') ? $request->input('order_number') : $this->resolveOrderNumber($channel))
-            : ($isSalesMarketing
-                ? $this->resolveOrderNumber($channel)
-                : ($request->input('invoice_number') ?? $request->input('order_number')))));
+                : ($request->input('invoice_number') ?? $request->input('order_number'))));
         if (auth()->user()?->role === 'sales_associate' && $channel !== 'walk_in') {
             abort(403, 'Sales Associates can only record Walk-In sales.');
         }
@@ -566,7 +561,10 @@ class SalesController extends Controller
                 ->where('channel', $prefix)
                 ->lockForUpdate()
                 ->firstOrFail();
-            $number = (int) $sequence->next_number;
+            $number = max(
+                (int) $sequence->next_number,
+                $this->nextRecordedOrderNumber($prefix)
+            );
 
             DB::table('sales_order_sequences')
                 ->where('channel', $prefix)
@@ -582,9 +580,12 @@ class SalesController extends Controller
         abort_unless(in_array($channel, ['walk_in', 'online', 'wholesale'], true), 422);
 
         $prefix = strtoupper(str_replace('_', '-', $channel));
-        $nextNumber = (int) (DB::table('sales_order_sequences')
-            ->where('channel', $prefix)
-            ->value('next_number') ?? 1);
+        $nextNumber = max(
+            (int) (DB::table('sales_order_sequences')
+                ->where('channel', $prefix)
+                ->value('next_number') ?? 1),
+            $this->nextRecordedOrderNumber($prefix)
+        );
 
         return response()->json([
             'order_number' => $this->formatOrderNumber($prefix, $nextNumber),
@@ -596,6 +597,28 @@ class SalesController extends Controller
         return $prefix === 'WALK-IN'
             ? sprintf('%s%03d', $prefix, $number)
             : sprintf('%s-%06d', $prefix, $number);
+    }
+
+    private function nextRecordedOrderNumber(string $prefix): int
+    {
+        $separator = $prefix === 'WALK-IN' ? '' : '-';
+        $pattern = '/^'.preg_quote($prefix.$separator, '/').'(\d+)$/';
+        $recordedNumbers = DB::table('pending_sales')
+            ->where('invoice_number', 'like', $prefix.$separator.'%')
+            ->pluck('invoice_number')
+            ->merge(
+                DB::table('sales_transactions')
+                    ->where('order_number', 'like', $prefix.$separator.'%')
+                    ->pluck('order_number')
+            );
+
+        $highestNumber = $recordedNumbers->reduce(function (int $highest, mixed $orderNumber) use ($pattern) {
+            return preg_match($pattern, (string) $orderNumber, $matches)
+                ? max($highest, (int) $matches[1])
+                : $highest;
+        }, 0);
+
+        return $highestNumber + 1;
     }
 
     public function orderSlip($id)
