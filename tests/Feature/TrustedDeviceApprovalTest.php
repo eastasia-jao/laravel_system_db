@@ -177,6 +177,7 @@ class TrustedDeviceApprovalTest extends TestCase
 
         $response->assertOk()
             ->assertSee('trusted-devices-page', false)
+            ->assertSee('max-width: 1650px !important; margin-inline: auto;', false)
             ->assertSee('trusted-devices-table-scroll', false)
             ->assertSee('trusted-devices-pagination', false)
             ->assertSee('Showing 1 to 10 of 12 devices')

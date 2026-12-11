@@ -2,7 +2,7 @@
 
 @section('content')
 <style>
-    .trusted-devices-page { width: 100% !important; max-width: none !important; }
+    .trusted-devices-page { width: 100% !important; max-width: 1650px !important; margin-inline: auto; }
     .trusted-devices-table-scroll { max-height: min(56vh, 520px); overflow-x: auto; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; }
     .trusted-devices-table { min-width: 1080px; }
     .trusted-devices-table thead th { position: sticky; top: 0; z-index: 2; background: #f1f5f9 !important; box-shadow: inset 0 -1px 0 #dee2e6; }
