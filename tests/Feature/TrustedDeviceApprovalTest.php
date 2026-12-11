@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\StaffActivityLog;
 use App\Models\TrustedDevice;
 use App\Models\User;
+use App\Support\TrustedDeviceAccess;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
@@ -53,7 +55,10 @@ class TrustedDeviceApprovalTest extends TestCase
     public function test_new_device_is_blocked_until_an_administrator_approves_it(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
+        $secondAdmin = User::factory()->create(['role' => 'admin', 'status' => 'active']);
+        $inactiveAdmin = User::factory()->create(['role' => 'admin', 'status' => 'inactive']);
         $staff = User::factory()->create(['role' => 'inventory_staff']);
+        $otherStaff = User::factory()->create(['role' => 'inventory_staff']);
         $adminDevice = $this->approvedDevice($admin, 'Admin PC');
 
         $this->post('/login', [
@@ -63,6 +68,35 @@ class TrustedDeviceApprovalTest extends TestCase
             ->assertCookie(TrustedDevice::COOKIE_NAME);
 
         $pendingDevice = TrustedDevice::query()->where('status', TrustedDevice::STATUS_PENDING)->sole();
+        foreach ([$admin, $secondAdmin] as $recipient) {
+            $notification = $recipient->notifications()
+                ->where('data->event', 'trusted_device_request')
+                ->sole();
+            $this->assertSame('Trusted device approval needed', $notification->data['title']);
+            $this->assertSame(route('trusted-devices.index'), $notification->data['url']);
+            $this->assertStringContainsString($staff->name, $notification->data['message']);
+            $this->assertStringContainsString($pendingDevice->name, $notification->data['message']);
+        }
+        $this->assertSame(0, $inactiveAdmin->notifications()->count());
+        $this->assertSame(0, $staff->notifications()->count());
+        $this->assertSame(0, $otherStaff->notifications()->count());
+
+        $adminFeed = $this->actingAs($admin)
+            ->withSession(['trusted_device_id' => $adminDevice->id])
+            ->getJson(route('notifications.feed'))
+            ->assertOk();
+        $this->assertStringContainsString('Trusted device approval needed', $adminFeed->json('html'));
+        $this->assertStringContainsString('fa-shield-halved', $adminFeed->json('html'));
+
+        $adminNotification = $admin->notifications()->where('data->event', 'trusted_device_request')->sole();
+        $this->actingAs($admin)
+            ->withSession(['trusted_device_id' => $adminDevice->id])
+            ->get(route('notifications.read', $adminNotification))
+            ->assertRedirect(route('trusted-devices.index'));
+        $this->assertNotNull($adminNotification->fresh()->read_at);
+
+        $this->actingAs($staff)
+            ->withSession(['trusted_device_id' => $pendingDevice->id, 'requires_device_approval' => true]);
         $this->get(route('dashboard'))->assertRedirect(route('device-approval.pending'));
         $this->get(route('device-approval.pending'))
             ->assertOk()
@@ -88,6 +122,28 @@ class TrustedDeviceApprovalTest extends TestCase
             ->withSession(['trusted_device_id' => $pendingDevice->id, 'requires_device_approval' => true])
             ->get(route('device-approval.pending'))
             ->assertRedirect(route('dashboard'));
+    }
+
+    public function test_retrying_the_same_pending_browser_does_not_duplicate_admin_notifications(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'status' => 'active']);
+        $staff = User::factory()->create(['role' => 'inventory_staff']);
+        $this->approvedDevice($admin, 'Existing Admin PC');
+
+        $firstRequest = $this->trustedDeviceRequest($staff);
+        $firstEnrollment = TrustedDeviceAccess::registerLogin($firstRequest, $staff);
+
+        $this->assertTrue($firstEnrollment['pending']);
+        $this->assertNotNull($firstEnrollment['token']);
+        $this->assertSame(1, $admin->notifications()->where('data->event', 'trusted_device_request')->count());
+
+        $retryRequest = $this->trustedDeviceRequest($staff, $firstEnrollment['token']);
+        $retryEnrollment = TrustedDeviceAccess::registerLogin($retryRequest, $staff);
+
+        $this->assertTrue($retryEnrollment['pending']);
+        $this->assertNull($retryEnrollment['token']);
+        $this->assertSame($firstEnrollment['device']->id, $retryEnrollment['device']->id);
+        $this->assertSame(1, $admin->notifications()->where('data->event', 'trusted_device_request')->count());
     }
 
     public function test_only_administrators_can_manage_device_requests(): void
@@ -179,5 +235,20 @@ class TrustedDeviceApprovalTest extends TestCase
             'approved_by' => $user->id,
             'approved_at' => now(),
         ]);
+    }
+
+    private function trustedDeviceRequest(User $user, ?string $token = null): Request
+    {
+        $cookies = $token ? [TrustedDevice::COOKIE_NAME => $token] : [];
+        $request = Request::create('/login', 'POST', [], $cookies, [], [
+            'REMOTE_ADDR' => '10.20.30.40',
+            'HTTP_USER_AGENT' => 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0',
+        ]);
+        $session = app('session')->driver();
+        $session->start();
+        $request->setLaravelSession($session);
+        $request->setUserResolver(fn () => $user);
+
+        return $request;
     }
 }

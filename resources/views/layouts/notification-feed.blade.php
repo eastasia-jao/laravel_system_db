@@ -35,6 +35,7 @@
                         'fully_booked_order' => ['icon' => 'fa-book-open', 'color' => 'text-primary', 'background' => 'bg-primary'],
                         'replacement_request' => ['icon' => 'fa-box-open', 'color' => 'text-warning', 'background' => 'bg-warning'],
                         'branch_transfer_request' => ['icon' => 'fa-right-left', 'color' => 'text-warning', 'background' => 'bg-warning'],
+                        'trusted_device_request' => ['icon' => 'fa-shield-halved', 'color' => 'text-warning', 'background' => 'bg-warning'],
                         'return_recorded' => ['icon' => 'fa-rotate-left', 'color' => 'text-danger', 'background' => 'bg-danger'],
                         default => ['icon' => 'fa-bell', 'color' => 'text-primary', 'background' => 'bg-primary'],
                     }));

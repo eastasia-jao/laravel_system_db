@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\StaffActivityLog;
 use App\Models\TrustedDevice;
 use App\Models\User;
+use App\Notifications\InventoryWorkflowNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -62,6 +63,7 @@ class TrustedDeviceAccess
         } else {
             self::markSessionPending($request, $device);
             self::log($user, 'trusted_device_requested', "Requested approval for a new device: {$device->name}.", $device, $request);
+            self::notifyAdministrators($user, $device);
         }
 
         return ['device' => $device, 'token' => $rawToken, 'pending' => ! $bootstrapApproval];
@@ -132,6 +134,27 @@ class TrustedDeviceAccess
             ],
             'ip_address' => $request->ip(),
         ]);
+    }
+
+    private static function notifyAdministrators(User $requester, TrustedDevice $device): void
+    {
+        $requesterLabel = $requester->employee_id
+            ? "{$requester->name} ({$requester->employee_id})"
+            : $requester->name;
+
+        User::query()
+            ->where('role', 'admin')
+            ->where('status', 'active')
+            ->each(fn (User $administrator) => $administrator->notify(
+                new InventoryWorkflowNotification(
+                    'trusted_device_request',
+                    "{$requesterLabel} requested access from {$device->name}",
+                    null,
+                    route('trusted-devices.index'),
+                    'Trusted device approval needed',
+                    reference: (string) $device->id,
+                )
+            ));
     }
 
     private static function deviceName(string $userAgent): string

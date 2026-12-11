@@ -46,6 +46,7 @@ class InventoryWorkflowNotification extends Notification
             'fully_booked_order' => 'Fully Booked order attachment to review',
             'fully_booked_completed' => 'Fully Booked order completed',
             'fully_booked_rejected' => 'Fully Booked order rejected',
+            'trusted_device_request' => 'Trusted device approval needed',
         ];
 
         $data = [
