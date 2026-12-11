@@ -228,6 +228,11 @@
                 <i class="fa-solid fa-users-gear"></i> Users
             </a>
         </li>
+        <li>
+            <a href="{{ route('trusted-devices.index') }}" class="nav-link {{ request()->routeIs('trusted-devices.*') ? 'active-link text-primary fw-semibold' : 'text-secondary' }} d-flex align-items-center gap-3 py-2 px-3 rounded-3">
+                <i class="fa-solid fa-shield-halved"></i> Trusted Devices
+            </a>
+        </li>
         @endcan
 
         @can('manage-master-data')

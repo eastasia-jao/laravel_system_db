@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Http\Controllers\TrustedDeviceController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -34,6 +35,11 @@ Route::post('session/timeout', [AuthenticatedSessionController::class, 'timeout'
 Route::get('session/timeout', [AuthenticatedSessionController::class, 'timeoutRedirect']);
 
 Route::middleware('auth')->group(function () {
+    Route::get('device-approval', [TrustedDeviceController::class, 'pending'])
+        ->name('device-approval.pending');
+    Route::patch('device-approval/name', [TrustedDeviceController::class, 'updateName'])
+        ->name('device-approval.name');
+
     Route::get('password/change-required', [PasswordController::class, 'required'])
         ->name('password.change-required');
 

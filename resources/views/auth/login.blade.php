@@ -100,5 +100,7 @@
             <small class="fw-bold text-secondary" style="font-size: 0.75rem;">— {{ $quoteAuthor }}</small>
         </div>
 
+        <p class="small text-center mt-3 mb-0"><a href="{{ route('privacy') }}" class="text-blue">Privacy notice</a></p>
+
     </div>
 </x-guest-layout>

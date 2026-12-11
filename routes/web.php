@@ -18,6 +18,7 @@ use App\Http\Controllers\SalesController;
 use App\Http\Controllers\SalesReportController;
 use App\Http\Controllers\StaffActivityLogController;
 use App\Http\Controllers\StockAllocationController;
+use App\Http\Controllers\TrustedDeviceController;
 use App\Http\Controllers\UnitTypeController;
 use App\Http\Controllers\UserController;
 use App\Models\StaffActivityLog;
@@ -29,10 +30,12 @@ Route::get('/', function () {
     return redirect()->route('login');
 });
 
+Route::view('/privacy', 'privacy')->name('privacy');
+
 require __DIR__.'/auth.php';
 
 // 2. Protected Routes
-Route::middleware(['auth', 'idle-timeout', 'password.changed'])->group(function () {
+Route::middleware(['auth', 'trusted-device', 'idle-timeout', 'password.changed'])->group(function () {
     Route::prefix('api')->name('api.')->group(function () {
         Route::get('/me', [PrivateApiController::class, 'me'])->name('me');
         Route::get('/products', [PrivateApiController::class, 'products'])->middleware('can:view-products')->name('products.index');
@@ -196,6 +199,10 @@ Route::middleware(['auth', 'idle-timeout', 'password.changed'])->group(function 
         Route::resource('users', UserController::class)->except(['create', 'show']);
         Route::put('/users/{id}/toggle', [UserController::class, 'toggleStatus'])->name('users.toggleStatus');
         Route::post('/users/{id}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
+        Route::get('/trusted-devices', [TrustedDeviceController::class, 'index'])->name('trusted-devices.index');
+        Route::patch('/trusted-devices/{trustedDevice}/approve', [TrustedDeviceController::class, 'approve'])->name('trusted-devices.approve');
+        Route::patch('/trusted-devices/{trustedDevice}/reject', [TrustedDeviceController::class, 'reject'])->name('trusted-devices.reject');
+        Route::patch('/trusted-devices/{trustedDevice}/revoke', [TrustedDeviceController::class, 'revoke'])->name('trusted-devices.revoke');
     });
 
     // Product viewing (admin + inventory staff + sales staff)

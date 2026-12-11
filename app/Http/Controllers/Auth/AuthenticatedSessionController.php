@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Support\ActiveUserSession;
+use App\Support\TrustedDeviceAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -47,12 +48,22 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
-        if ($request->user()->must_change_password) {
-            return redirect()->route('password.change-required');
+        $deviceEnrollment = TrustedDeviceAccess::registerLogin($request, $request->user());
+
+        $response = match (true) {
+            $deviceEnrollment['pending'] => redirect()->route('device-approval.pending'),
+            $request->user()->must_change_password => redirect()->route('password.change-required'),
+            default => redirect()->intended(route('dashboard', absolute: false)),
+        };
+
+        if ($deviceEnrollment['token']) {
+            $response->withCookie(TrustedDeviceAccess::cookie(
+                $deviceEnrollment['token'],
+                $request->isSecure()
+            ));
         }
 
-        // Ensure this points back to 'dashboard'
-        return redirect()->intended(route('dashboard', absolute: false));
+        return $response;
     }
 
     /**

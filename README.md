@@ -37,6 +37,19 @@ For local development, `composer run dev` starts the web server, queue processes
 - Inventory actions are recorded in transaction and activity logs. Imports and transfers use transactional updates to avoid partial stock changes.
 - Product import/export requests run on the `product-files` queue. Keep [the scaling and worker guide](./docs/inventory-scaling.md) available to operators.
 
+## Trusted device approval
+
+Every fresh login is tied to a browser-based trusted-device record. This does not require a desktop launcher.
+
+1. Run the database migrations before enabling the new application version.
+2. The first administrator to sign in enrolls the initial trusted browser automatically. Do this from the administrator's intended workstation immediately after deployment.
+3. Every later unrecognized browser is sent to the Device Approval page and cannot open protected system pages.
+4. An administrator opens **Trusted Devices** from the sidebar, verifies the staff member, device name, request time, and IP address, then approves or rejects the request.
+5. Approved browsers receive a secure token for 180 days. Only a one-way hash of the token is stored in the database.
+6. Administrators can revoke an approved browser from **Trusted Devices**. Revocation blocks that browser on its next request. The currently used administrator browser cannot revoke itself.
+
+Clearing cookies, using private browsing, changing browser profiles, or reinstalling the browser creates a new approval request. Existing authenticated sessions at deployment are allowed to finish their normal session; the device check begins at their next login. Device approval supplements passwords, role permissions, and the idle-session timeout—it does not replace them.
+
 ## Testing and builds
 
 ```powershell

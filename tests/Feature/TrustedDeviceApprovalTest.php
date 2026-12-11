@@ -1,0 +1,183 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\StaffActivityLog;
+use App\Models\TrustedDevice;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Tests\TestCase;
+
+class TrustedDeviceApprovalTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Cache::flush();
+    }
+
+    public function test_first_administrator_device_is_enrolled_to_prevent_deployment_lockout(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->post('/login', [
+            'username' => $admin->username,
+            'password' => 'password',
+        ])->assertRedirect(route('dashboard', absolute: false))
+            ->assertCookie(TrustedDevice::COOKIE_NAME);
+
+        $device = TrustedDevice::sole();
+        $this->assertSame(TrustedDevice::STATUS_APPROVED, $device->status);
+        $this->assertSame($admin->id, $device->approved_by);
+        $this->assertSame(64, strlen($device->token_hash));
+        $this->assertDatabaseHas('staff_activity_logs', [
+            'user_id' => $admin->id,
+            'action_type' => 'trusted_device_bootstrapped',
+        ]);
+
+        $this->get(route('trusted-devices.index'))
+            ->assertOk()
+            ->assertSee('Trusted Devices')
+            ->assertSee($device->name);
+
+        $this->get(route('privacy'))
+            ->assertOk()
+            ->assertSee('Device approval')
+            ->assertSee('one-way hash');
+    }
+
+    public function test_new_device_is_blocked_until_an_administrator_approves_it(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $staff = User::factory()->create(['role' => 'inventory_staff']);
+        $adminDevice = $this->approvedDevice($admin, 'Admin PC');
+
+        $this->post('/login', [
+            'username' => $staff->username,
+            'password' => 'password',
+        ])->assertRedirect(route('device-approval.pending'))
+            ->assertCookie(TrustedDevice::COOKIE_NAME);
+
+        $pendingDevice = TrustedDevice::query()->where('status', TrustedDevice::STATUS_PENDING)->sole();
+        $this->get(route('dashboard'))->assertRedirect(route('device-approval.pending'));
+        $this->get(route('device-approval.pending'))
+            ->assertOk()
+            ->assertSee('Waiting for administrator approval')
+            ->assertSee('Device request #'.$pendingDevice->id);
+
+        $this->actingAs($admin)
+            ->withSession([
+                'trusted_device_id' => $adminDevice->id,
+                'requires_device_approval' => false,
+            ])
+            ->patch(route('trusted-devices.approve', $pendingDevice))
+            ->assertRedirect();
+
+        $this->assertSame(TrustedDevice::STATUS_APPROVED, $pendingDevice->fresh()->status);
+        $this->assertSame($admin->id, $pendingDevice->fresh()->approved_by);
+        $this->assertDatabaseHas('staff_activity_logs', [
+            'user_id' => $admin->id,
+            'action_type' => 'trusted_device_approved',
+        ]);
+
+        $this->actingAs($staff)
+            ->withSession(['trusted_device_id' => $pendingDevice->id, 'requires_device_approval' => true])
+            ->get(route('device-approval.pending'))
+            ->assertRedirect(route('dashboard'));
+    }
+
+    public function test_only_administrators_can_manage_device_requests(): void
+    {
+        $staff = User::factory()->create(['role' => 'inventory_staff']);
+        $staffDevice = $this->approvedDevice($staff, 'Staff PC');
+        $pending = TrustedDevice::create([
+            'token_hash' => hash('sha256', 'pending-device-token-that-is-long-enough-for-testing'),
+            'name' => 'Pending PC',
+            'status' => TrustedDevice::STATUS_PENDING,
+            'requested_by' => $staff->id,
+        ]);
+
+        $this->actingAs($staff)
+            ->withSession(['trusted_device_id' => $staffDevice->id])
+            ->get(route('trusted-devices.index'))
+            ->assertForbidden();
+
+        $this->actingAs($staff)
+            ->withSession(['trusted_device_id' => $staffDevice->id])
+            ->patch(route('trusted-devices.approve', $pending))
+            ->assertForbidden();
+    }
+
+    public function test_revoked_device_is_signed_out_on_its_next_request(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $staff = User::factory()->create(['role' => 'inventory_staff']);
+        $adminDevice = $this->approvedDevice($admin, 'Admin PC');
+        $staffDevice = $this->approvedDevice($staff, 'Warehouse PC');
+
+        $this->actingAs($admin)
+            ->withSession(['trusted_device_id' => $adminDevice->id])
+            ->patch(route('trusted-devices.revoke', $staffDevice))
+            ->assertRedirect();
+
+        $this->assertSame(TrustedDevice::STATUS_REVOKED, $staffDevice->fresh()->status);
+        $this->assertTrue(StaffActivityLog::where('action_type', 'trusted_device_revoked')->exists());
+
+        $this->actingAs($staff)
+            ->withSession(['trusted_device_id' => $staffDevice->id])
+            ->get(route('dashboard'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('warning', 'This device is no longer authorized. Please contact the administrator.')
+            ->assertCookieExpired(TrustedDevice::COOKIE_NAME);
+
+        $this->assertGuest();
+    }
+
+    public function test_administrator_cannot_revoke_the_current_device(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $device = $this->approvedDevice($admin, 'Current Admin PC');
+
+        $this->actingAs($admin)
+            ->withSession(['trusted_device_id' => $device->id])
+            ->patch(route('trusted-devices.revoke', $device))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertTrue($device->fresh()->isApproved());
+    }
+
+    public function test_pending_user_can_give_the_device_a_recognizable_name(): void
+    {
+        $staff = User::factory()->create(['role' => 'inventory_staff']);
+        $device = TrustedDevice::create([
+            'token_hash' => hash('sha256', 'pending-device-name-token-that-is-long-enough'),
+            'name' => 'Windows / Chrome',
+            'status' => TrustedDevice::STATUS_PENDING,
+            'requested_by' => $staff->id,
+        ]);
+
+        $this->actingAs($staff)
+            ->withSession(['trusted_device_id' => $device->id, 'requires_device_approval' => true])
+            ->patch(route('device-approval.name'), ['name' => 'Main Warehouse Computer'])
+            ->assertRedirect();
+
+        $this->assertSame('Main Warehouse Computer', $device->fresh()->name);
+    }
+
+    private function approvedDevice(User $user, string $name): TrustedDevice
+    {
+        return TrustedDevice::create([
+            'token_hash' => hash('sha256', $name.'-approved-device-token-that-is-long-enough'),
+            'name' => $name,
+            'status' => TrustedDevice::STATUS_APPROVED,
+            'requested_by' => $user->id,
+            'approved_by' => $user->id,
+            'approved_at' => now(),
+        ]);
+    }
+}
