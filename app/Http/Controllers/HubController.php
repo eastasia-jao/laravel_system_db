@@ -716,7 +716,9 @@ class HubController extends Controller
         $stockLabel = $isNationalInventory
             ? 'Good stock'
             : ($stockChannel && $stockChannel !== 'unassigned'
-                ? ($stockChannel === 'walk_in' ? 'Walk-In available stock' : str($stockChannel)->headline().' allocated stock')
+                ? (in_array($stockChannel, ['walk_in', 'online_store'], true)
+                    ? str($stockChannel)->headline().' available stock'
+                    : str($stockChannel)->headline().' allocated stock')
                 : 'Physical stock');
 
         return view('inventory-alerts.index', compact(

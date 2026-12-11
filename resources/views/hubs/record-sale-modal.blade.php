@@ -547,8 +547,8 @@
                             <div class="col-md-2">Available Stock</div>
                             <div class="col-md-1">Qty</div>
                             <div class="col-md-2">Regular Price</div>
-                            <div class="col-md-1 text-danger">Disc %</div>
-                            <div class="col-md-2 text-success">Total after Disc.</div>
+                            <div class="col-md-1 text-danger online-store-discount-column">Disc %</div>
+                            <div class="col-md-2 text-success online-store-total-column">Total after Disc.</div>
                             <div class="col-md-2 text-info tiktok-shipping-fee-column"><span class="visually-hidden">Shipping Service Fee</span><span aria-hidden="true">Service Fee</span></div>
                             <div class="col-md-1 text-center">Action</div>
                         </div>
@@ -581,13 +581,13 @@
                             </div>
 
                             <!-- Discount % -->
-                            <div class="col-md-1">
+                            <div class="col-md-1 online-store-discount-column">
                                 <label class="form-label fw-bold text-danger d-md-none">Discount %</label>
                                 <input type="number" step="0.01" name="items[0][discount_percentage]" class="form-control item-discount-input calc-trigger" value="0.00" placeholder="0.00">
                             </div>
 
                             <!-- Total after Disc. -->
-                            <div class="col-md-2">
+                            <div class="col-md-2 online-store-total-column">
                                 <label class="form-label fw-bold text-success d-md-none">Total after Disc.</label>
                                 <input type="text" class="form-control item-total-display bg-white fw-bold text-success" readonly value="₱0.00">
                             </div>
@@ -938,6 +938,8 @@
                     </div>
 
                     <!-- EXTRA FIELDS FOR WALK-IN SALES -->
+                    <input type="hidden" name="sub_total" id="onlineStoreSubTotal" value="0.00" disabled>
+                    <input type="hidden" name="grand_total" id="onlineStoreGrandTotal" value="0.00" disabled>
                     <div id="walkInExtraFields" class="mt-4 p-3 bg-light rounded border extra-fields-container" style="display: none;">
                         <div class="simple-channel-header">
                             <span class="channel-detail-icon"><i class="fa-solid fa-person-walking"></i></span>
@@ -1058,6 +1060,7 @@
         'barcode' => $product->barcode,
         'description' => $product->description ?: $product->name,
         'sales' => $product->sales_price ?? 0,
+        'online_store' => $product->sales_price ?? 0,
         'wholesale' => $product->wholesale_price ?? 0,
         'shopee' => $product->shopee_price ?? 0,
         'lazada' => $product->lazada_price ?? 0,
@@ -1151,6 +1154,7 @@ document.addEventListener('DOMContentLoaded', function () {
             id: product.id, item_id: product.item_id, name: product.name, label: `${product.item_id || product.id} — ${product.name || product.description || 'Unnamed product'}`,
             barcode: product.barcode, description: product.description || '',
             sales: product.sales_price || 0, wholesale: product.wholesale_price || 0,
+            online_store: product.sales_price || 0,
             shopee: product.shopee_price || 0, lazada: product.lazada_price || 0, tiktok: product.sales_price || 0,
             channel_available_stock: Number(product.channel_available_stock ?? product.stock ?? 0),
             good_stock_available: Number(product.good_stock_available ?? product.stock ?? 0),
@@ -1344,6 +1348,17 @@ document.addEventListener('DOMContentLoaded', function () {
             channelBadge.textContent = channelLabels[rawVal] || '';
             channelBadge.dataset.channel = rawVal;
         }
+        const onlineStoreColumns = document.querySelectorAll('#recordSaleModal .online-store-discount-column, #recordSaleModal .online-store-total-column');
+        onlineStoreColumns.forEach(column => {
+            column.hidden = rawVal === 'online_store';
+        });
+        const onlineStoreSubTotal = document.getElementById('onlineStoreSubTotal');
+        const onlineStoreGrandTotal = document.getElementById('onlineStoreGrandTotal');
+        if (onlineStoreSubTotal) onlineStoreSubTotal.disabled = rawVal !== 'online_store';
+        if (onlineStoreGrandTotal) onlineStoreGrandTotal.disabled = rawVal !== 'online_store';
+        document.querySelectorAll('#recordSaleModal .item-discount-input').forEach(input => {
+            input.disabled = rawVal === 'online_store';
+        });
         const platformOrderNumberField = document.getElementById('platformOrderNumberField');
         const automaticOrderNumberField = document.getElementById('automaticOrderNumberField');
         const platformOrderNumberInput = platformOrderNumberField?.querySelector('input[name="order_number"]');
@@ -1422,7 +1437,7 @@ document.addEventListener('DOMContentLoaded', function () {
             activeContainerId = 'wholesaleExtraFields';
         } else if (rawVal === 'online') {
             activeContainerId = 'onlineExtraFields';
-        } else if (rawVal === 'walk_in' || rawVal === 'online_store') {
+        } else if (rawVal === 'walk_in') {
             activeContainerId = 'walkInExtraFields';
         }
 
@@ -1501,11 +1516,11 @@ document.addEventListener('DOMContentLoaded', function () {
                     <input type="text" class="form-control item-price-display bg-white fw-bold text-primary" readonly value="₱0.00">
                     <input type="hidden" name="items[${rowIndex}][unit_price]" class="item-unit-price-input" value="0">
                 </div>
-                <div class="col-md-1">
+                <div class="col-md-1 online-store-discount-column">
                     <label class="form-label fw-bold text-danger d-md-none">Discount %</label>
                     <input type="number" step="0.01" name="items[${rowIndex}][discount_percentage]" class="form-control item-discount-input calc-trigger" value="0.00" placeholder="0.00">
                 </div>
-                <div class="col-md-2">
+                <div class="col-md-2 online-store-total-column">
                     <label class="form-label fw-bold text-success d-md-none">Total after Disc.</label>
                     <input type="text" class="form-control item-total-display bg-white fw-bold text-success" readonly value="₱0.00">
                 </div>
@@ -1696,6 +1711,8 @@ document.addEventListener('DOMContentLoaded', function () {
             price = parseFloat(row.dataset.tiktok) || 0;
         } else if (channelVal === 'wholesale') {
             price = parseFloat(row.dataset.wholesale) || 0;
+        } else if (channelVal === 'online_store') {
+            price = parseFloat(row.dataset.sales) || 0;
         } else {
             price = parseFloat(row.dataset.sales) || 0;
         }
@@ -1782,7 +1799,12 @@ document.addEventListener('DOMContentLoaded', function () {
             if (grandTotalInput) grandTotalInput.value = onlineGrandTotal.toFixed(2);
             if (proofAmountInput) proofAmountInput.value = onlineGrandTotal.toFixed(2);
             if (differenceInput) differenceInput.value = difference.toFixed(2);
-        } else if (channelVal === 'walk_in' || channelVal === 'online_store') {
+        } else if (channelVal === 'online_store') {
+            const subTotalInput = document.getElementById('onlineStoreSubTotal');
+            const grandTotalInput = document.getElementById('onlineStoreGrandTotal');
+            if (subTotalInput) subTotalInput.value = cumulativeSubTotal.toFixed(2);
+            if (grandTotalInput) grandTotalInput.value = cumulativeSubTotal.toFixed(2);
+        } else if (channelVal === 'walk_in') {
             const subTotalInput = document.getElementById('walkInSubTotal');
             const grandTotalInput = document.getElementById('walkInGrandTotal');
             const addDiscInput = document.getElementById('walkInAdditionalDiscount');

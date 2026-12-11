@@ -261,7 +261,7 @@ class PrivateApiController extends Controller
             'unit_type' => $product->unit_type,
             'stock' => $canViewConditionStock
                 ? (int) $product->stock
-                : ($stockChannel === 'walk_in'
+                : (in_array($stockChannel, ['walk_in', 'online_store'], true)
                     ? $product->unallocatedStock()
                     : ($stockChannel ? $product->channelAvailableStock($stockChannel, false) : 0)),
             'status' => $product->status,
@@ -287,7 +287,7 @@ class PrivateApiController extends Controller
     {
         $user = $request->user();
         if (in_array($user?->role, ['admin', 'inventory_staff'], true)) {
-            return $requestedChannel;
+             return $requestedChannel === 'online_store' ? 'online_store' : $requestedChannel;
         }
         if ($user?->role === 'sales_associate') {
             abort_unless($requestedChannel === null || $requestedChannel === 'walk_in', 403);
