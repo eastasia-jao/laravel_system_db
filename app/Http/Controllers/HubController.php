@@ -327,6 +327,7 @@ class HubController extends Controller
             ->values();
         $channelDefinitions = [
             'online' => ['label' => 'Online', 'icon' => 'fa-globe', 'color' => 'primary'],
+            'online_store' => ['label' => 'Online Store', 'icon' => 'fa-store', 'color' => 'info'],
             'wholesale' => ['label' => 'Wholesale', 'icon' => 'fa-building', 'color' => 'success'],
             'walk_in' => ['label' => 'Walk-In', 'icon' => 'fa-cash-register', 'color' => 'secondary'],
         ];

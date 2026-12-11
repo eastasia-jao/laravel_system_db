@@ -100,7 +100,7 @@ class DashboardTest extends TestCase
             ->assertSee('Quarterly Sales')
             ->assertSee('Yearly Sales');
         $this->assertEquals(450, $adminDashboard->viewData('salesTotals')['Daily']);
-        $this->assertSame(['online', 'wholesale', 'walk_in'], $adminDashboard->viewData('channelSummaries')->pluck('key')->all());
+        $this->assertSame(['online', 'online_store', 'wholesale', 'walk_in'], $adminDashboard->viewData('channelSummaries')->pluck('key')->all());
         $this->assertSame(['Online Dashboard Product'], $adminDashboard->viewData('topProducts')->pluck('name')->all());
 
         $staffDashboard = $this->actingAs($staff)->get(route('dashboard', [
@@ -1083,7 +1083,7 @@ class DashboardTest extends TestCase
         );
         $this->assertSame([300.0, 175.0], $response->viewData('storeSalesOverview')->pluck('total')->all());
         $this->assertSame(
-            ['online', 'wholesale', 'walk_in'],
+            ['online', 'online_store', 'wholesale', 'walk_in'],
             $response->viewData('channelSummaries')->pluck('key')->all()
         );
         $this->assertEquals(475, $response->viewData('salesTotals')['Monthly']);
@@ -1242,7 +1242,7 @@ class DashboardTest extends TestCase
         foreach (['Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly'] as $period) {
             $this->assertEquals(0, $response->viewData('salesTotals')[$period]);
         }
-        $this->assertSame(['online', 'wholesale', 'walk_in'], $response->viewData('channelSummaries')->pluck('key')->all());
+        $this->assertSame(['online', 'online_store', 'wholesale', 'walk_in'], $response->viewData('channelSummaries')->pluck('key')->all());
         $this->assertNull($response->viewData('channelSummaries')->firstWhere('key', 'tiktok'));
         $this->assertSame(0, $response->viewData('tiktokOverview')['orders']);
         $this->assertSame([], $response->viewData('topProducts')->all());
