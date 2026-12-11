@@ -94,7 +94,7 @@ class HubController extends Controller
 
         $totalProducts = Product::where('store_hub_id', $id)->count();
         $totalSales = SalesTransaction::where('store_hub_id', $id)
-            ->whereRaw("LOWER(REPLACE(REPLACE(channel_type, '-', '_'), ' ', '_')) NOT IN ('shopee', 'lazada', 'tiktok')")
+            ->whereRaw("LOWER(REPLACE(REPLACE(channel_type, '-', '_'), ' ', '_')) NOT IN ('shopee', 'lazada', 'tiktok', 'online_store')")
             ->sum('grand_total');
         $latestImport = ProductFileRequest::query()
             ->where('store_hub_id', $id)
@@ -115,7 +115,7 @@ class HubController extends Controller
         }
 
         $user = auth()->user();
-        $allowedDashboardChannels = array_merge(self::DASHBOARD_STOCK_CHANNELS, ['online_store']);
+        $allowedDashboardChannels = self::DASHBOARD_STOCK_CHANNELS;
         $dashboardChannelValues = $user?->role === 'sales_marketing_staff'
             ? collect($user->sales_channels ?? [])
                 ->map(fn ($channel) => strtolower(str_replace(['-', ' '], '_', (string) $channel)))
@@ -123,7 +123,7 @@ class HubController extends Controller
                 ->unique()
                 ->values()
                 ->all()
-            : ['online', 'online_store', 'wholesale', 'walk_in'];
+            : ['online', 'wholesale', 'walk_in'];
         $filters = $request->validate([
             'hub_id' => ['nullable', 'integer'],
             'date' => ['nullable', 'date_format:Y-m-d'],
@@ -220,13 +220,13 @@ class HubController extends Controller
                 $salesQuery->whereRaw('1 = 0');
             }
         } else {
-            $salesQuery->whereRaw("LOWER(REPLACE(REPLACE(channel_type, '-', '_'), ' ', '_')) NOT IN ('shopee', 'lazada', 'tiktok')");
+            $salesQuery->whereRaw("LOWER(REPLACE(REPLACE(channel_type, '-', '_'), ' ', '_')) NOT IN ('shopee', 'lazada', 'tiktok', 'online_store')");
         }
         $marketplaceComparisonQuery = clone $salesQuery;
         if ($dashboardChannel) {
             $salesQuery->whereRaw("LOWER(REPLACE(REPLACE(channel_type, '-', '_'), ' ', '_')) = ?", [$dashboardChannel]);
         }
-        $channelComparisonKeys = ['online', 'online_store', 'wholesale', 'walk_in'];
+        $channelComparisonKeys = ['online', 'wholesale', 'walk_in'];
         $marketplaceComparisonChannels = $dashboardHubs->whereIn('id', $scopeIds)->contains('is_head_office', true)
             ? ($dashboardChannel
                 ? collect([$dashboardChannel])->filter(fn ($channel) => in_array($channel, $channelComparisonKeys, true))
@@ -327,12 +327,11 @@ class HubController extends Controller
             ->values();
         $channelDefinitions = [
             'online' => ['label' => 'Online', 'icon' => 'fa-globe', 'color' => 'primary'],
-            'online_store' => ['label' => 'Online Store', 'icon' => 'fa-store', 'color' => 'info'],
             'wholesale' => ['label' => 'Wholesale', 'icon' => 'fa-building', 'color' => 'success'],
             'walk_in' => ['label' => 'Walk-In', 'icon' => 'fa-cash-register', 'color' => 'secondary'],
         ];
         $availableChannels = $scopedHubs->contains('is_head_office', true)
-            ? ['online', 'online_store', 'wholesale', 'walk_in']
+            ? ['online', 'wholesale', 'walk_in']
             : ['walk_in'];
         if ($user?->role === 'sales_marketing_staff') {
             $availableChannels = array_values(array_intersect($availableChannels, $assignedChannels->all()));
