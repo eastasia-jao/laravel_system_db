@@ -5,7 +5,7 @@
     .trusted-device-confirm-modal .modal-dialog { max-width: 470px; }
     .trusted-device-confirm-modal .modal-content { overflow: hidden; border: 0; border-radius: 22px; box-shadow: 0 28px 80px rgba(15, 23, 42, .28); }
     .trusted-device-confirm-modal .modal-body { padding: 2rem 2rem 1.5rem; text-align: center; }
-    .trusted-device-confirm-icon { display: grid; width: 68px; height: 68px; margin: 0 auto 1rem; place-items: center; border-radius: 20px; font-size: 1.55rem; }
+    .trusted-device-confirm-icon { display: grid; width: 68px; height: 68px; margin: 0 auto 1rem; place-items: center; border-radius: 50%; font-size: 1.55rem; }
     .trusted-device-confirm-icon.approve { color: #047857; background: #d1fae5; }
     .trusted-device-confirm-icon.reject, .trusted-device-confirm-icon.revoke { color: #b91c1c; background: #fee2e2; }
     .trusted-device-confirm-title { margin-bottom: .55rem; color: #0f172a; font-size: 1.2rem; font-weight: 750; }
@@ -113,7 +113,7 @@
         <div class="modal-content">
             <div class="modal-body">
                 <div class="trusted-device-confirm-icon approve" id="trustedDeviceConfirmIcon" aria-hidden="true">
-                    <i class="fa-solid fa-shield-halved"></i>
+                    <i class="fa-solid fa-check"></i>
                 </div>
                 <h2 class="trusted-device-confirm-title" id="trustedDeviceConfirmTitle">Confirm device action</h2>
                 <p class="trusted-device-confirm-message" id="trustedDeviceConfirmMessage">Please confirm this trusted-device action.</p>
@@ -151,7 +151,7 @@
                 submitButton.textContent = button.dataset.confirmLabel || 'Confirm';
                 submitButton.className = `btn ${tone === 'approve' ? 'btn-success' : 'btn-danger'}`;
                 icon.className = `trusted-device-confirm-icon ${tone}`;
-                iconElement.className = `fa-solid ${tone === 'approve' ? 'fa-shield-circle-check' : tone === 'reject' ? 'fa-circle-xmark' : 'fa-shield-halved'}`;
+                iconElement.className = `fa-solid ${tone === 'approve' ? 'fa-check' : tone === 'reject' ? 'fa-xmark' : 'fa-shield-halved'}`;
                 modal.show();
             });
         });

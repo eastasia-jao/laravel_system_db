@@ -100,7 +100,9 @@ class TrustedDeviceApprovalTest extends TestCase
             ->assertSee('id="trustedDeviceConfirmModal"', false)
             ->assertSee('modal-dialog modal-dialog-centered', false)
             ->assertSee('data-device-confirm', false)
+            ->assertSee("tone === 'approve' ? 'fa-check'", false)
             ->assertSee('pendingForm.requestSubmit();', false)
+            ->assertDontSee('fa-shield-circle-check', false)
             ->assertDontSee("confirm('Approve this device?')", false)
             ->assertDontSee("confirm('Reject this device request?')", false);
 
