@@ -2,6 +2,13 @@
 
 @section('content')
 <style>
+    .trusted-devices-page { width: 100% !important; max-width: none !important; }
+    .trusted-devices-table-scroll { max-height: min(56vh, 520px); overflow-x: auto; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; }
+    .trusted-devices-table { min-width: 1080px; }
+    .trusted-devices-table thead th { position: sticky; top: 0; z-index: 2; background: #f1f5f9 !important; box-shadow: inset 0 -1px 0 #dee2e6; }
+    .trusted-devices-pagination .page-link { min-width: 42px; border-radius: 9px; color: #2563eb; text-align: center; }
+    .trusted-devices-pagination .page-item.disabled .page-link { color: #94a3b8; background: #f8fafc; }
+    .trusted-devices-page-indicator { min-width: 112px !important; color: #475569 !important; background: #fff !important; }
     .trusted-device-confirm-modal .modal-dialog { max-width: 470px; }
     .trusted-device-confirm-modal .modal-content { overflow: hidden; border: 0; border-radius: 22px; box-shadow: 0 28px 80px rgba(15, 23, 42, .28); }
     .trusted-device-confirm-modal .modal-body { padding: 2rem 2rem 1.5rem; text-align: center; }
@@ -13,6 +20,12 @@
     .trusted-device-confirm-modal .modal-footer { justify-content: center; gap: .65rem; padding: 1rem 1.5rem 1.35rem; border: 0; background: #f8fafc; }
     .trusted-device-confirm-modal .modal-footer .btn { min-width: 116px; border-radius: 10px; font-weight: 650; }
     @media (max-width: 575.98px) {
+        .trusted-devices-page { padding-inline: .75rem !important; }
+        .trusted-devices-table-scroll { max-height: 58vh; }
+        .trusted-devices-pagination { align-items: stretch !important; }
+        .trusted-devices-pagination nav, .trusted-devices-pagination .pagination { width: 100%; }
+        .trusted-devices-pagination .page-item { flex: 1 1 0; }
+        .trusted-devices-pagination .page-link { width: 100%; padding-inline: .45rem; }
         .trusted-device-confirm-modal .modal-dialog { margin: 1rem; }
         .trusted-device-confirm-modal .modal-body { padding: 1.5rem 1.25rem 1.2rem; }
         .trusted-device-confirm-modal .modal-footer { padding-inline: 1rem; }
@@ -20,7 +33,7 @@
     }
 </style>
 
-<div class="container-fluid px-4 py-3" style="max-width:1500px;">
+<div class="container-fluid px-3 px-xl-4 py-3 trusted-devices-page">
     <x-page-header class="mb-4" eyebrow="Security workspace" title="Trusted Devices" description="Approve new browser requests and revoke devices that should no longer access the inventory system." icon="fa-shield-halved" />
 
     <div class="alert alert-info border-0 shadow-sm">
@@ -30,8 +43,8 @@
 
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
         <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+            <div class="table-responsive trusted-devices-table-scroll">
+                <table class="table table-hover align-middle mb-0 trusted-devices-table">
                     <thead class="bg-light">
                         <tr>
                             <th class="ps-4">Device</th>
@@ -105,7 +118,37 @@
         </div>
     </div>
 
-    <div class="mt-3">{{ $devices->links() }}</div>
+    <div class="trusted-devices-pagination d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
+        <div class="small text-muted">
+            @if($devices->total())
+                Showing {{ $devices->firstItem() }} to {{ $devices->lastItem() }} of {{ $devices->total() }} devices
+            @else
+                Showing 0 devices
+            @endif
+        </div>
+
+        <nav aria-label="Trusted devices pagination">
+            <ul class="pagination pagination-sm gap-2 mb-0">
+                <li class="page-item {{ $devices->onFirstPage() ? 'disabled' : '' }}">
+                    @if($devices->onFirstPage())
+                        <span class="page-link" aria-disabled="true">Previous</span>
+                    @else
+                        <a class="page-link" href="{{ $devices->previousPageUrl() }}" rel="prev">Previous</a>
+                    @endif
+                </li>
+                <li class="page-item disabled">
+                    <span class="page-link trusted-devices-page-indicator">Page {{ $devices->currentPage() }} of {{ $devices->lastPage() }}</span>
+                </li>
+                <li class="page-item {{ $devices->hasMorePages() ? '' : 'disabled' }}">
+                    @if($devices->hasMorePages())
+                        <a class="page-link" href="{{ $devices->nextPageUrl() }}" rel="next">Next</a>
+                    @else
+                        <span class="page-link" aria-disabled="true">Next</span>
+                    @endif
+                </li>
+            </ul>
+        </nav>
+    </div>
 </div>
 
 <div class="modal fade trusted-device-confirm-modal" id="trustedDeviceConfirmModal" tabindex="-1" aria-labelledby="trustedDeviceConfirmTitle" aria-describedby="trustedDeviceConfirmMessage" aria-hidden="true" data-bs-backdrop="static">

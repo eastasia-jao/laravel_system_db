@@ -54,7 +54,8 @@ class TrustedDeviceController extends Controller
             ->with(['requester:id,name,employee_id', 'approver:id,name'])
             ->orderByRaw("CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 WHEN 'revoked' THEN 2 ELSE 3 END")
             ->latest('updated_at')
-            ->paginate(25);
+            ->paginate(10)
+            ->withQueryString();
 
         return view('trusted-devices.index', compact('devices'));
     }

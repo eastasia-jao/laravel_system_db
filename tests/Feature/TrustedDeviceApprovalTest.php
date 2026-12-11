@@ -157,6 +157,37 @@ class TrustedDeviceApprovalTest extends TestCase
         $this->assertSame(1, $admin->notifications()->where('data->event', 'trusted_device_request')->count());
     }
 
+    public function test_trusted_device_workspace_is_wide_scrollable_and_paginates_ten_devices(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $adminDevice = $this->approvedDevice($admin, 'Admin PC');
+
+        foreach (range(1, 11) as $number) {
+            TrustedDevice::create([
+                'token_hash' => hash('sha256', 'pagination-device-'.$number),
+                'name' => 'Warehouse Device '.$number,
+                'status' => TrustedDevice::STATUS_PENDING,
+                'requested_by' => $admin->id,
+            ]);
+        }
+
+        $response = $this->actingAs($admin)
+            ->withSession(['trusted_device_id' => $adminDevice->id])
+            ->get(route('trusted-devices.index'));
+
+        $response->assertOk()
+            ->assertSee('trusted-devices-page', false)
+            ->assertSee('trusted-devices-table-scroll', false)
+            ->assertSee('trusted-devices-pagination', false)
+            ->assertSee('Showing 1 to 10 of 12 devices')
+            ->assertSee('Page 1 of 2')
+            ->assertSee('Next');
+
+        $devices = $response->viewData('devices');
+        $this->assertSame(10, $devices->perPage());
+        $this->assertSame(2, $devices->lastPage());
+    }
+
     public function test_only_administrators_can_manage_device_requests(): void
     {
         $staff = User::factory()->create(['role' => 'inventory_staff']);
