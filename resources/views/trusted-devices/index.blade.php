@@ -38,7 +38,7 @@
 
     <div class="alert alert-info border-0 shadow-sm">
         <i class="fa-solid fa-circle-info me-2" aria-hidden="true"></i>
-        A trusted device represents one browser profile. Clearing its cookies, switching browsers, or reinstalling the browser creates a new approval request.
+        Device trust is account-specific. Each browser profile must be approved separately for every user account. Clearing cookies, switching browsers, or reinstalling the browser creates a new approval request.
     </div>
 
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden">

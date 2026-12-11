@@ -20,6 +20,9 @@ class EnsureTrustedDevice
         }
 
         $device = TrustedDevice::find($request->session()->get('trusted_device_id'));
+        if ($device && (int) $device->requested_by !== (int) $request->user()?->id) {
+            $device = null;
+        }
         if ($device?->isApproved()) {
             $request->session()->put('requires_device_approval', false);
 

@@ -135,6 +135,37 @@ class TrustedDeviceApprovalTest extends TestCase
             ->assertRedirect(route('dashboard'));
     }
 
+    public function test_same_browser_requires_separate_approval_for_a_new_user(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $staff = User::factory()->create(['role' => 'inventory_staff']);
+        $rawToken = 'same-browser-token-that-is-long-enough-for-trusted-device-registration';
+
+        TrustedDevice::create([
+            'token_hash' => hash('sha256', $rawToken),
+            'name' => 'Shared Chrome Browser',
+            'status' => TrustedDevice::STATUS_APPROVED,
+            'requested_by' => $admin->id,
+            'approved_by' => $admin->id,
+            'approved_at' => now(),
+        ]);
+
+        $cookies = [TrustedDevice::COOKIE_NAME => $rawToken];
+        $this->withCookie(TrustedDevice::COOKIE_NAME, $rawToken)
+            ->post('/login', [
+                'username' => $staff->username,
+                'password' => 'password',
+            ])
+            ->assertRedirect(route('device-approval.pending'))
+            ->assertCookie(TrustedDevice::COOKIE_NAME);
+
+        $pending = TrustedDevice::query()
+            ->where('status', TrustedDevice::STATUS_PENDING)
+            ->where('requested_by', $staff->id)
+            ->sole();
+        $this->assertNotSame((int) $admin->id, (int) $pending->requested_by);
+    }
+
     public function test_retrying_the_same_pending_browser_does_not_duplicate_admin_notifications(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'status' => 'active']);

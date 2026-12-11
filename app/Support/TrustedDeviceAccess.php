@@ -17,7 +17,7 @@ class TrustedDeviceAccess
     public static function registerLogin(Request $request, User $user): array
     {
         $rawToken = (string) $request->cookie(TrustedDevice::COOKIE_NAME, '');
-        $device = self::findByToken($rawToken);
+        $device = self::findByTokenAndUser($rawToken, $user);
 
         if ($device?->isApproved()) {
             self::markUsed($device, $request);
@@ -77,6 +77,18 @@ class TrustedDeviceAccess
 
         return TrustedDevice::query()
             ->where('token_hash', hash('sha256', $rawToken))
+            ->first();
+    }
+
+    public static function findByTokenAndUser(?string $rawToken, User $user): ?TrustedDevice
+    {
+        if (! is_string($rawToken) || strlen($rawToken) < 40) {
+            return null;
+        }
+
+        return TrustedDevice::query()
+            ->where('token_hash', hash('sha256', $rawToken))
+            ->where('requested_by', $user->id)
             ->first();
     }
 

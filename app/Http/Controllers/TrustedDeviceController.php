@@ -15,6 +15,9 @@ class TrustedDeviceController extends Controller
     public function pending(Request $request): View|RedirectResponse
     {
         $device = TrustedDevice::find($request->session()->get('trusted_device_id'));
+        if ($device && (int) $device->requested_by !== (int) $request->user()->id) {
+            return $this->endUnauthorizedSession($request);
+        }
 
         if ($device?->isApproved()) {
             TrustedDeviceAccess::markSessionApproved($request, $device);
