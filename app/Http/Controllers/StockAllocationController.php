@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 class StockAllocationController extends Controller
 {
-    private const CHANNELS = ['online', 'wholesale', 'shopee', 'lazada', 'tiktok'];
+    private const CHANNELS = ['online', 'online_store', 'wholesale', 'shopee', 'lazada', 'tiktok'];
 
     public function index(Request $request)
     {
@@ -129,6 +129,7 @@ class StockAllocationController extends Controller
             'sold_to' => ['nullable', 'date_format:Y-m-d', 'required_with:sold_from', 'after_or_equal:sold_from'],
             'allocations' => ['required', 'array'],
             'allocations.*.online' => ['required', 'integer', 'min:0'],
+            'allocations.*.online_store' => ['nullable', 'integer', 'min:0'],
             'allocations.*.wholesale' => ['required', 'integer', 'min:0'],
             'allocations.*.shopee' => ['required', 'integer', 'min:0'],
             'allocations.*.lazada' => ['required', 'integer', 'min:0'],
@@ -162,14 +163,14 @@ class StockAllocationController extends Controller
                     continue;
                 }
 
-                $total = collect(self::CHANNELS)->sum(fn ($channel) => (int) $values[$channel]);
+                $total = collect(self::CHANNELS)->sum(fn ($channel) => (int) ($values[$channel] ?? 0));
                 if ($total > max(0, (int) $product->stock)) {
                     abort(422, "The allocation for {$product->name} exceeds its Good stock available for allocation.");
                 }
 
                 ProductStockAllocation::updateOrCreate(
                     ['product_id' => $product->id],
-                    collect(self::CHANNELS)->mapWithKeys(fn ($channel) => [$channel => (int) $values[$channel]])->all()
+                    collect(self::CHANNELS)->mapWithKeys(fn ($channel) => [$channel => (int) ($values[$channel] ?? 0)])->all()
                 );
             }
         });

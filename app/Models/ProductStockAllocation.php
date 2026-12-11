@@ -10,6 +10,7 @@ class ProductStockAllocation extends Model
     protected $fillable = [
         'product_id',
         'online',
+        'online_store',
         'wholesale',
         'shopee',
         'lazada',
@@ -18,6 +19,7 @@ class ProductStockAllocation extends Model
 
     protected $casts = [
         'online' => 'integer',
+        'online_store' => 'integer',
         'wholesale' => 'integer',
         'shopee' => 'integer',
         'lazada' => 'integer',

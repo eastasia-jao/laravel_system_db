@@ -37,7 +37,9 @@ class TrustedDeviceAccess
             return ['device' => $device, 'token' => null, 'pending' => true];
         }
 
-        $rawToken = Str::random(80);
+        $knownBrowserToken = is_string($rawToken) && strlen($rawToken) >= 40
+            && TrustedDevice::query()->where('token_hash', hash('sha256', $rawToken))->exists();
+        $rawToken = $knownBrowserToken ? $rawToken : Str::random(80);
         // The first administrator establishes the approval chain. Once any device
         // has ever been approved, losing all approved devices requires deliberate
         // operator recovery instead of silently reopening enrollment.

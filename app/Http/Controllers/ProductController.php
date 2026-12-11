@@ -839,7 +839,7 @@ class ProductController extends Controller
                 ->orderBy('id')
                 ->limit(500)
                 ->get();
-            if (in_array($stockChannel, ['walk_in', 'online_store'], true)) {
+            if ($stockChannel === 'walk_in') {
                 $page->each(function (Product $product): void {
                     $available = $product->unallocatedStock();
                     $product->setAttribute('channel_available_stock', $available);
@@ -915,7 +915,7 @@ class ProductController extends Controller
 
         if ($stockChannel && $products->isNotEmpty()) {
             $products->each(function (Product $product) use ($stockChannel) {
-                $availableStock = in_array($stockChannel, ['walk_in', 'online_store'], true)
+                $availableStock = $stockChannel === 'walk_in'
                     ? $product->unallocatedStock()
                     : $product->channelAvailableStock($stockChannel, false);
                 $product->setAttribute(

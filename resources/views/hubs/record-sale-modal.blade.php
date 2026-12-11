@@ -1348,17 +1348,10 @@ document.addEventListener('DOMContentLoaded', function () {
             channelBadge.textContent = channelLabels[rawVal] || '';
             channelBadge.dataset.channel = rawVal;
         }
-        const onlineStoreColumns = document.querySelectorAll('#recordSaleModal .online-store-discount-column, #recordSaleModal .online-store-total-column');
-        onlineStoreColumns.forEach(column => {
-            column.hidden = rawVal === 'online_store';
-        });
         const onlineStoreSubTotal = document.getElementById('onlineStoreSubTotal');
         const onlineStoreGrandTotal = document.getElementById('onlineStoreGrandTotal');
         if (onlineStoreSubTotal) onlineStoreSubTotal.disabled = rawVal !== 'online_store';
         if (onlineStoreGrandTotal) onlineStoreGrandTotal.disabled = rawVal !== 'online_store';
-        document.querySelectorAll('#recordSaleModal .item-discount-input').forEach(input => {
-            input.disabled = rawVal === 'online_store';
-        });
         const platformOrderNumberField = document.getElementById('platformOrderNumberField');
         const automaticOrderNumberField = document.getElementById('automaticOrderNumberField');
         const platformOrderNumberInput = platformOrderNumberField?.querySelector('input[name="order_number"]');

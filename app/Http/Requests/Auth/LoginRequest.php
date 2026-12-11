@@ -59,6 +59,11 @@ class LoginRequest extends FormRequest
             'password' => $this->input('password'),
             'status' => 'active',
         ], $this->boolean('remember'))) {
+            $matchingUser = User::query()
+                ->whereRaw('LOWER(username) = ?', [Str::lower($login)])
+                ->orWhereRaw('LOWER(email) = ?', [Str::lower($login)])
+                ->first();
+
             $inactiveUser = User::query()
                 ->where($field, $login)
                 ->where('status', 'inactive')
@@ -67,6 +72,12 @@ class LoginRequest extends FormRequest
             if ($inactiveUser && Hash::check($this->input('password'), $inactiveUser->password)) {
                 throw ValidationException::withMessages([
                     $field => 'This account is inactive. Please contact the administrator to restore access.',
+                ]);
+            }
+
+            if (! $matchingUser) {
+                throw ValidationException::withMessages([
+                    $field => trans('auth.failed'),
                 ]);
             }
 

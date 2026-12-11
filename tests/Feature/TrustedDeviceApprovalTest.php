@@ -166,6 +166,48 @@ class TrustedDeviceApprovalTest extends TestCase
         $this->assertNotSame((int) $admin->id, (int) $pending->requested_by);
     }
 
+    public function test_switching_users_does_not_reapprove_an_already_approved_account(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $staff = User::factory()->create(['role' => 'inventory_staff']);
+        $rawToken = 'shared-browser-token-for-account-switching-tests';
+
+        TrustedDevice::create([
+            'token_hash' => hash('sha256', $rawToken),
+            'name' => 'Shared Chrome Browser',
+            'status' => TrustedDevice::STATUS_APPROVED,
+            'requested_by' => $admin->id,
+            'approved_by' => $admin->id,
+            'approved_at' => now(),
+        ]);
+
+        $staffEnrollment = TrustedDeviceAccess::registerLogin(
+            $this->trustedDeviceRequest($staff, $rawToken),
+            $staff
+        );
+        $this->assertTrue($staffEnrollment['pending']);
+
+        $staffEnrollment['device']->forceFill([
+            'status' => TrustedDevice::STATUS_APPROVED,
+            'approved_by' => $admin->id,
+            'approved_at' => now(),
+        ])->save();
+
+        $staffRetry = TrustedDeviceAccess::registerLogin(
+            $this->trustedDeviceRequest($staff, $rawToken),
+            $staff
+        );
+        $adminRetry = TrustedDeviceAccess::registerLogin(
+            $this->trustedDeviceRequest($admin, $rawToken),
+            $admin
+        );
+
+        $this->assertFalse($staffRetry['pending']);
+        $this->assertFalse($adminRetry['pending']);
+        $this->assertNull($staffRetry['token']);
+        $this->assertNull($adminRetry['token']);
+    }
+
     public function test_retrying_the_same_pending_browser_does_not_duplicate_admin_notifications(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'status' => 'active']);

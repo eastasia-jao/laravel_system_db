@@ -2306,7 +2306,7 @@ class InventoryTransactionController extends Controller
                 if ($damagedQuantity > 0) {
                     $product->increment('damaged_stock', $damagedQuantity);
                 }
-                if ($goodQuantity > 0 && $returnChannel && ! in_array($returnChannel, ['walk_in', 'online_store', 'fully_booked'], true)) {
+                if ($goodQuantity > 0 && $returnChannel && ! in_array($returnChannel, ['walk_in', 'fully_booked'], true)) {
                     ProductStockAllocation::firstOrCreate(['product_id' => $product->id])
                         ->increment($returnChannel, $goodQuantity);
                 }

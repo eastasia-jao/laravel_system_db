@@ -101,10 +101,10 @@ class SalesController extends Controller
                     abort(403, 'You are not assigned to record sales for this channel.');
                 }
                 $status = $request->input('status', 'completed');
-                $paymentStatus = in_array($normalizedChannel, ['wholesale', 'walk_in', 'online_store'], true)
-                    ? $request->input('payment_status', in_array($normalizedChannel, ['walk_in', 'online_store'], true) ? 'paid' : 'unpaid')
+                $paymentStatus = in_array($normalizedChannel, ['wholesale', 'walk_in'], true)
+                    ? $request->input('payment_status', $normalizedChannel === 'walk_in' ? 'paid' : 'unpaid')
                     : 'not_applicable';
-                $deliveryStatus = in_array($normalizedChannel, ['wholesale', 'online', 'tiktok'], true)
+                $deliveryStatus = in_array($normalizedChannel, ['wholesale', 'online', 'online_store', 'tiktok'], true)
                     ? $request->input('delivery_status', 'pending')
                     : 'not_applicable';
 
@@ -170,7 +170,7 @@ class SalesController extends Controller
                     ]);
 
                     if ($status === 'completed') {
-                        if (in_array($normalizedChannel, ['walk_in', 'online_store'], true)) {
+                        if ($normalizedChannel === 'walk_in') {
                             if ($product->unallocatedStock() < $quantity) {
                                 throw new \RuntimeException("Not enough unallocated physical stock for \"{$product->name}\".");
                             }
@@ -435,9 +435,13 @@ class SalesController extends Controller
 
                 $stockKey = $product->id.':'.$stockCondition;
                 $requestedQuantities[$stockKey] = ($requestedQuantities[$stockKey] ?? 0) + $quantity;
-                $availableStocks[$stockKey] = in_array($channel, ['walk_in', 'online_store'], true)
-                    ? max(0, (int) $product->unallocatedStock())
-                    : max(0, (int) $product->stock);
+                if ($channel === 'walk_in') {
+                    $availableStocks[$stockKey] = max(0, (int) $product->unallocatedStock());
+                } elseif ($channel === 'online_store') {
+                    $availableStocks[$stockKey] = max(0, (int) ($product->stockAllocation?->online_store ?? 0));
+                } else {
+                    $availableStocks[$stockKey] = max(0, (int) $product->stock);
+                }
             }
 
             $inventoryReady = collect($requestedQuantities)->every(
@@ -461,10 +465,10 @@ class SalesController extends Controller
             $discountAmount = $subTotal * ($additionalDiscountPct / 100);
             // Wholesale shipping is tracked separately and must not increase the sale total.
             $grandTotal = max(0, ($subTotal - $discountAmount) - $withholdingTaxAmount);
-            $paymentStatus = in_array($channel, ['wholesale', 'walk_in', 'online_store'], true)
-                ? $request->input('payment_status', in_array($channel, ['walk_in', 'online_store'], true) ? 'paid' : 'unpaid')
+            $paymentStatus = in_array($channel, ['wholesale', 'walk_in'], true)
+                ? $request->input('payment_status', $channel === 'walk_in' ? 'paid' : 'unpaid')
                 : 'not_applicable';
-            $deliveryStatus = in_array($channel, ['wholesale', 'online', 'tiktok'], true)
+            $deliveryStatus = in_array($channel, ['wholesale', 'online', 'online_store', 'tiktok'], true)
                 ? $request->input('delivery_status', 'pending')
                 : 'not_applicable';
             $amountPaid = (float) $request->input('amount_paid', 0);
@@ -736,10 +740,10 @@ class SalesController extends Controller
                     ?? null;
 
                 $channel = $this->normalizeSalesChannel($pendingSale->sales_channel);
-                $paymentStatus = in_array($channel, ['wholesale', 'walk_in', 'online_store'], true)
-                    ? ($pendingSale->payment_status ?? (in_array($channel, ['walk_in', 'online_store'], true) ? 'paid' : 'unpaid'))
+                $paymentStatus = in_array($channel, ['wholesale', 'walk_in'], true)
+                    ? ($pendingSale->payment_status ?? ($channel === 'walk_in' ? 'paid' : 'unpaid'))
                     : 'not_applicable';
-                $deliveryStatus = in_array($channel, ['wholesale', 'online', 'tiktok'], true)
+                $deliveryStatus = in_array($channel, ['wholesale', 'online', 'online_store', 'tiktok'], true)
                     ? ($pendingSale->delivery_status ?? 'pending')
                     : 'not_applicable';
                 $confirmedAt = now();
@@ -822,13 +826,13 @@ class SalesController extends Controller
                     ]);
 
                     $stockBefore = (int) $product->stock;
-                    $allocation = ! in_array($channel, ['walk_in', 'online_store'], true)
+                    $allocation = $channel !== 'walk_in'
                         ? ProductStockAllocation::where('product_id', $product->id)->lockForUpdate()->first()
                         : null;
-                    $channelStockBefore = in_array($channel, ['walk_in', 'online_store'], true)
+                    $channelStockBefore = $channel === 'walk_in'
                         ? $product->unallocatedStock()
                         : ($allocation ? (int) $allocation->{$channel} : $stockBefore);
-                    if (in_array($channel, ['walk_in', 'online_store'], true)) {
+                    if ($channel === 'walk_in') {
                         if ($product->unallocatedStock() < $quantity) {
                             throw ValidationException::withMessages(['stock' => "Not enough unallocated physical stock for {$product->name}."]);
                         }
@@ -1310,7 +1314,7 @@ class SalesController extends Controller
             $conditionStock = $stockCondition === 'damaged'
                 ? 0
                 : (int) ($product?->stock ?? 0);
-            $channelStock = in_array($channel, ['walk_in', 'online_store'], true)
+            $channelStock = $channel === 'walk_in'
                 ? (int) ($product?->unallocatedStock() ?? 0)
                 : (int) ($product?->stockAllocation?->{$channel} ?? 0);
             $available = $stockCondition === 'damaged'
@@ -1340,7 +1344,7 @@ class SalesController extends Controller
 
     private function confirmedChannelSales($productIds, string $channel)
     {
-        if (in_array($channel, ['walk_in', 'online_store'], true) || $channel === '') {
+        if ($channel === 'walk_in' || $channel === '') {
             return collect();
         }
 

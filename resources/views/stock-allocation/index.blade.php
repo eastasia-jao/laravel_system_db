@@ -119,6 +119,7 @@
                         <col class="channel-column">
                         <col class="channel-column">
                         <col class="channel-column">
+                        <col class="channel-column">
                         <col class="remaining-column">
                     </colgroup>
                     <thead class="small text-uppercase">
@@ -130,8 +131,8 @@
                             <th>Shopee</th>
                             <th>Lazada</th>
                             <th>TikTok</th>
+                            <th>Online Store</th>
                             <th>Walk-In Sold</th>
-                            <th>Online Store Sold</th>
                             <th class="remaining-heading">Total Allocated Remaining</th>
                         </tr>
                     </thead>
@@ -145,7 +146,7 @@
                             <td class="physical-cell fw-semibold" data-allocatable-stock="{{ $product->starting_inventory }}">
                                 <span class="total-physical-stock">{{ $product->physical_stock_total }}</span>
                             </td>
-                            @foreach(['online', 'wholesale', 'shopee', 'lazada', 'tiktok'] as $channel)
+                            @foreach(['online', 'wholesale', 'shopee', 'lazada', 'tiktok', 'online_store'] as $channel)
                                 <td class="channel-cell">
                                     @if($canEditAllocations)
                                         <input type="text" inputmode="numeric" pattern="[0-9]*" min="0" max="{{ $product->starting_inventory }}" class="form-control form-control-sm channel-input"
@@ -163,12 +164,6 @@
                                 <span>{{ $product->sold_values->get('walk_in', 0) }}</span>
                                 @if($product->sold_values->get('walk_in', 0) > 0)
                                     <small class="sold-count">Sold via walk-in</small>
-                                @endif
-                            </td>
-                            <td class="channel-cell">
-                                <span>{{ $product->sold_values->get('online_store', 0) }}</span>
-                                @if($product->sold_values->get('online_store', 0) > 0)
-                                    <small class="sold-count">Sold via online store</small>
                                 @endif
                             </td>
                             <td class="fw-bold remaining-cell">

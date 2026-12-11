@@ -42,7 +42,7 @@ class HubController extends Controller
         }
 
         $query->leftJoin('product_stock_allocations', 'product_stock_allocations.product_id', '=', 'products.id');
-        if (in_array($stockChannel, ['walk_in', 'online_store'], true)) {
+        if ($stockChannel === 'walk_in') {
             $allocated = implode(' + ', array_map(
                 fn ($channel) => "COALESCE(product_stock_allocations.{$channel}, 0)",
                 ['online', 'wholesale', 'shopee', 'lazada', 'tiktok']

@@ -133,13 +133,14 @@ class AuthenticationTest extends TestCase
             ->assertSee('4 sign-in attempts remaining before this account is temporarily locked.');
     }
 
-    public function test_unknown_login_identifier_receives_the_same_remaining_attempt_count(): void
+    public function test_unknown_login_identifier_is_not_counted_toward_account_lockout(): void
     {
-        $this->post('/login', [
+        $response = $this->post('/login', [
             'username' => 'UNKNOWN-ACCOUNT',
             'password' => 'wrong-password',
-        ])->assertSessionHasErrors([
-            'username' => 'These credentials do not match our records. 4 sign-in attempts remaining before this account is temporarily locked.',
+        ]);
+        $response->assertSessionHasErrors([
+            'username' => 'These credentials do not match our records.',
         ]);
 
         $this->assertGuest();

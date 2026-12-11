@@ -19,14 +19,14 @@ return new class extends Migration
         }
 
         Schema::table('trusted_devices', function (Blueprint $table) {
-            $table->index(['requested_by', 'token_hash'], 'trusted_devices_user_token_index');
+            $table->unique(['requested_by', 'token_hash'], 'trusted_devices_user_token_unique');
         });
     }
 
     public function down(): void
     {
         Schema::table('trusted_devices', function (Blueprint $table) {
-            $table->dropIndex('trusted_devices_user_token_index');
+            $table->dropUnique('trusted_devices_user_token_unique');
         });
     }
 };

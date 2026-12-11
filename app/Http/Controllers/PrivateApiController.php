@@ -261,7 +261,7 @@ class PrivateApiController extends Controller
             'unit_type' => $product->unit_type,
             'stock' => $canViewConditionStock
                 ? (int) $product->stock
-                : (in_array($stockChannel, ['walk_in', 'online_store'], true)
+                : ($stockChannel === 'walk_in'
                     ? $product->unallocatedStock()
                     : ($stockChannel ? $product->channelAvailableStock($stockChannel, false) : 0)),
             'status' => $product->status,
