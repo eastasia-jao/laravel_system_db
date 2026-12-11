@@ -254,8 +254,9 @@
         </div>
         <form method="POST" action="{{ route('logout') }}" class="m-0 flex-shrink-0">
             @csrf
-            <button type="submit" class="btn btn-sm btn-light text-danger rounded-circle p-2 shadow-2" title="Log Out">
+            <button type="submit" class="sidebar-logout-button btn btn-sm btn-light text-danger rounded-circle p-2 shadow-2" title="Log Out">
                 <i class="fa-solid fa-right-from-bracket"></i>
+                <span class="sidebar-logout-label">Log out</span>
             </button>
         </form>
     </div>

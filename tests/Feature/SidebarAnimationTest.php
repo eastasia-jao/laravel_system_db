@@ -49,8 +49,12 @@ class SidebarAnimationTest extends TestCase
         $sidebar = file_get_contents(resource_path('views/layouts/sidebar.blade.php'));
 
         $this->assertStringContainsString('sidebar-account pt-3 border-top', $sidebar);
+        $this->assertStringContainsString('sidebar-logout-label', $sidebar);
         $this->assertStringContainsString('#appSidebar .sidebar-account { flex: 0 0 auto;', $css);
+        $this->assertStringContainsString('bottom: 0; height: auto !important; max-height: 100%;', $css);
         $this->assertStringContainsString('#appSidebar .sidebar-account #sidebarClock { display: none !important; }', $css);
+        $this->assertStringContainsString('#appSidebar .sidebar-logout-label { display: inline;', $css);
+        $this->assertStringNotContainsString('margin-bottom: calc(-1rem - env(safe-area-inset-bottom))', $css);
         $this->assertStringContainsString('.pagination-summary { flex-direction: column;', $css);
     }
 
