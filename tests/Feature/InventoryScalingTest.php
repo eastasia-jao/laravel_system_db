@@ -77,7 +77,10 @@ class InventoryScalingTest extends TestCase
             ->assertSee('w-100 pagination-summary', false)
             ->assertSee('class="table-responsive product-list-scroll"', false)
             ->assertSee('overflow-y: auto;', false)
-            ->assertSee('overflow-x: hidden;', false);
+            ->assertSee('overflow-x: auto;', false)
+            ->assertSee('Swipe left to view all product details')
+            ->assertSee('width: max-content;', false)
+            ->assertSee('Scrollable product details. Swipe horizontally to view all columns.');
         $this->assertSame(
             ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'],
             $response->viewData('products')->getCollection()->pluck('item_id')->all()

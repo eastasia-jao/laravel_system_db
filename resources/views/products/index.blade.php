@@ -16,9 +16,20 @@
     .product-list-scroll {
         max-height: 65vh;
         overflow-y: auto;
-        overflow-x: hidden;
+        overflow-x: auto;
         overscroll-behavior: contain;
         scrollbar-gutter: stable;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .product-scroll-hint {
+        display: none;
+        align-items: center;
+        gap: .45rem;
+        margin-bottom: .65rem;
+        color: #64748b;
+        font-size: .75rem;
+        font-weight: 600;
     }
 
     .product-list-table thead th {
@@ -59,6 +70,15 @@
 
     .product-list-table tbody tr:hover {
         background-color: #f8fbff;
+    }
+
+    @media (max-width: 767.98px) {
+        .product-scroll-hint { display: flex; }
+        .product-list-scroll { width: 100%; touch-action: pan-x pan-y; }
+        .product-list-table { width: max-content; min-width: 100%; }
+        .product-list-table th,
+        .product-list-table td { white-space: nowrap; }
+        .product-list-table .product-name-cell { width: 260px; min-width: 260px; max-width: 260px; white-space: normal; }
     }
 </style>
 <style>
@@ -149,7 +169,12 @@
                 @endcan
             </div>
 
-            <div class="table-responsive product-list-scroll" tabindex="0" role="region" aria-label="Products on this page">
+            <div class="product-scroll-hint" aria-hidden="true">
+                <i class="fa-solid fa-arrow-left-long"></i>
+                <span>Swipe left to view all product details</span>
+                <i class="fa-solid fa-arrow-right-long"></i>
+            </div>
+            <div class="table-responsive product-list-scroll" tabindex="0" role="region" aria-label="Scrollable product details. Swipe horizontally to view all columns.">
                 <table class="table table-hover align-middle mb-0 product-list-table">
                     <thead class="table-light">
                         <tr class="small text-uppercase text-muted fw-bold" style="font-size: 11px;">
