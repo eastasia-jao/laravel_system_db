@@ -340,6 +340,7 @@ Route::middleware(['auth', 'trusted-device', 'idle-timeout', 'password.changed']
             Route::get('/marketplace-orders', [SalesController::class, 'marketplaceOrders'])->name('marketplace-orders');
             Route::get('/tiktok-returns', [SalesReportController::class, 'tiktokReturns'])->middleware('can:view-sales-reports')->name('tiktok-returns');
             Route::get('/online-returns', [SalesReportController::class, 'onlineReturns'])->middleware('can:view-sales-reports')->name('online-returns');
+            Route::get('/online-store-returns', [SalesReportController::class, 'onlineStoreReturns'])->middleware('can:view-sales-reports')->name('online-store-returns');
             Route::get('/wholesale-returns', [SalesReportController::class, 'wholesaleReturns'])->middleware('can:view-sales-reports')->name('wholesale-returns');
             Route::get('/walk-in-returns', [SalesReportController::class, 'walkInReturns'])->middleware('can:view-sales-reports')->name('walk-in-returns');
             Route::get('/marketplace-returns', [SalesReportController::class, 'marketplaceReturns'])->name('marketplace-returns');

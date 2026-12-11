@@ -8,12 +8,14 @@
         'lazada' => 'Lazada',
         'tiktok' => 'TikTok',
         'online' => 'Online',
+        'online_store' => 'Online Store',
         'wholesale' => 'Wholesale',
         'walk_in' => 'Walk-In',
     ];
     $reportChannelLabels = [
         'all' => 'All Channels',
         'online' => 'Online',
+        'online_store' => 'Online Store',
         'wholesale' => 'Wholesale',
         'walk_in' => 'Walk-In',
     ];

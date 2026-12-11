@@ -118,6 +118,7 @@
                         <col class="channel-column">
                         <col class="channel-column">
                         <col class="channel-column">
+                        <col class="channel-column">
                         <col class="remaining-column">
                     </colgroup>
                     <thead class="small text-uppercase">
@@ -130,6 +131,7 @@
                             <th>Lazada</th>
                             <th>TikTok</th>
                             <th>Walk-In Sold</th>
+                            <th>Online Store Sold</th>
                             <th class="remaining-heading">Total Allocated Remaining</th>
                         </tr>
                     </thead>
@@ -161,6 +163,12 @@
                                 <span>{{ $product->sold_values->get('walk_in', 0) }}</span>
                                 @if($product->sold_values->get('walk_in', 0) > 0)
                                     <small class="sold-count">Sold via walk-in</small>
+                                @endif
+                            </td>
+                            <td class="channel-cell">
+                                <span>{{ $product->sold_values->get('online_store', 0) }}</span>
+                                @if($product->sold_values->get('online_store', 0) > 0)
+                                    <small class="sold-count">Sold via online store</small>
                                 @endif
                             </td>
                             <td class="fw-bold remaining-cell">

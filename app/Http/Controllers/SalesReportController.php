@@ -24,7 +24,7 @@ use Illuminate\Validation\ValidationException;
 
 class SalesReportController extends Controller
 {
-    private const REPORT_CHANNELS = ['online', 'wholesale', 'walk_in'];
+    private const REPORT_CHANNELS = ['online', 'online_store', 'wholesale', 'walk_in'];
 
     public function tiktokReturns(Request $request, int $hub)
     {
@@ -34,6 +34,11 @@ class SalesReportController extends Controller
     public function onlineReturns(Request $request, int $hub)
     {
         return $this->returnsForChannel($request, $hub, 'online');
+    }
+
+    public function onlineStoreReturns(Request $request, int $hub)
+    {
+        return $this->returnsForChannel($request, $hub, 'online_store');
     }
 
     public function wholesaleReturns(Request $request, int $hub)
@@ -105,6 +110,7 @@ class SalesReportController extends Controller
         $channelLabel = match ($channel) {
             'tiktok' => 'TikTok',
             'walk_in' => 'Walk-In',
+            'online_store' => 'Online Store',
             default => ucfirst($channel),
         };
 
@@ -116,6 +122,7 @@ class SalesReportController extends Controller
             'returnsRoute' => match ($channel) {
                 'tiktok' => route('hub.tiktok-returns', $storeHub->id),
                 'online' => route('hub.online-returns', $storeHub->id),
+                'online_store' => route('hub.online-store-returns', $storeHub->id),
                 'wholesale' => route('hub.wholesale-returns', $storeHub->id),
                 'walk_in' => route('hub.walk-in-returns', $storeHub->id),
                 default => route('hub.marketplace-returns', ['hub' => $storeHub->id, 'channel' => $channel]),
@@ -258,7 +265,7 @@ class SalesReportController extends Controller
                     ->orWhereRaw('LOWER(channel_type) = ?', [str_replace('_', ' ', $channel)]);
             });
         } else {
-            $query->whereRaw("LOWER(REPLACE(REPLACE(channel_type, '-', '_'), ' ', '_')) IN ('online', 'wholesale', 'walk_in')");
+            $query->whereRaw("LOWER(REPLACE(REPLACE(channel_type, '-', '_'), ' ', '_')) IN ('online', 'online_store', 'wholesale', 'walk_in')");
         }
 
         $reportDateColumn = in_array($channel, ['shopee', 'lazada'], true)
@@ -355,7 +362,7 @@ class SalesReportController extends Controller
         $returnRefunds = $returnRecords = InventoryTransaction::query()
             ->where('store_hub_id', $hub->id)
             ->where('type', 'return')
-            ->when($channel !== 'all', fn ($builder) => $builder->whereRaw('LOWER(channel) = ?', [$channel]), fn ($builder) => $builder->whereRaw("LOWER(REPLACE(REPLACE(channel, '-', '_'), ' ', '_')) IN ('online', 'wholesale', 'walk_in')"))
+            ->when($channel !== 'all', fn ($builder) => $builder->whereRaw('LOWER(channel) = ?', [$channel]), fn ($builder) => $builder->whereRaw("LOWER(REPLACE(REPLACE(channel, '-', '_'), ' ', '_')) IN ('online', 'online_store', 'wholesale', 'walk_in')"))
             ->when($dateFrom, fn ($builder) => $builder->where('occurred_on', '>=', $dateFrom))
             ->when($dateTo, fn ($builder) => $builder->where('occurred_on', '<', Carbon::parse($dateTo)->addDay()->toDateString()))
             ->get();
@@ -459,7 +466,7 @@ class SalesReportController extends Controller
                         ->orWhereRaw('LOWER(channel_type) = ?', [str_replace('_', ' ', $channel)]);
                 });
             }, function ($builder) {
-                $builder->whereRaw("LOWER(REPLACE(REPLACE(channel_type, '-', '_'), ' ', '_')) IN ('online', 'wholesale', 'walk_in')");
+                $builder->whereRaw("LOWER(REPLACE(REPLACE(channel_type, '-', '_'), ' ', '_')) IN ('online', 'online_store', 'wholesale', 'walk_in')");
             })
             ->when($dateTo, function ($builder) use ($reportDateColumn, $dateTo) {
                 if ($reportDateColumn === 'date_of_arrangement') {
@@ -694,7 +701,7 @@ class SalesReportController extends Controller
             ->sortKeys();
 
         $salesByChannel = SalesTransaction::where('store_hub_id', $hub->id)
-            ->whereRaw("LOWER(REPLACE(REPLACE(channel_type, '-', '_'), ' ', '_')) IN ('online', 'wholesale', 'walk_in')")
+            ->whereRaw("LOWER(REPLACE(REPLACE(channel_type, '-', '_'), ' ', '_')) IN ('online', 'online_store', 'wholesale', 'walk_in')")
             ->where(function ($builder) {
                 $builder->whereRaw("LOWER(REPLACE(REPLACE(channel_type, '-', '_'), ' ', '_')) <> 'online'")
                     ->orWhere(function ($online) {
@@ -1103,7 +1110,7 @@ class SalesReportController extends Controller
                     'quantity' => 'Replacement quantity exceeds the remaining quantity from the original sale.',
                 ]);
             }
-            $requiresReceivedReturn = in_array($channel, ['online', 'wholesale', 'walk_in'], true);
+            $requiresReceivedReturn = in_array($channel, ['online', 'online_store', 'wholesale', 'walk_in'], true);
             if ($requiresReceivedReturn && $quantity > max(0, $transactionItem->returnedQuantity() - $alreadyReplaced)) {
                 throw ValidationException::withMessages([
                     'quantity' => $transactionItem->returnedQuantity() < 1
@@ -1678,7 +1685,7 @@ class SalesReportController extends Controller
             $normalized = 'walk_in';
         }
 
-        return in_array($normalized, ['shopee', 'lazada', 'tiktok', 'online', 'wholesale', 'walk_in'], true)
+        return in_array($normalized, ['shopee', 'lazada', 'tiktok', 'online', 'online_store', 'wholesale', 'walk_in'], true)
             ? $normalized
             : 'all';
     }

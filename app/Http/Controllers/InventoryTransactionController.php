@@ -797,6 +797,7 @@ class InventoryTransactionController extends Controller
         }
         $channelValues = match ($normalizedChannel) {
             'online' => ['online', 'online_sales', 'online_order', 'event', 'fully_booked'],
+            'online_store' => ['online_store', 'online-store'],
             'walk_in' => ['walk_in', 'walkin'],
             default => [$this->normalizeChannel($validated['channel'])],
         };
@@ -2190,7 +2191,7 @@ class InventoryTransactionController extends Controller
             'type' => ['required', Rule::in(['return'])],
             'store_hub_id' => ['required', 'exists:store_hubs,id'],
             'occurred_on' => ['required', 'date'],
-            'channel' => ['required', Rule::in(['shopee', 'lazada', 'tiktok', 'online', 'walk_in', 'wholesale', 'fully_booked'])],
+            'channel' => ['required', Rule::in(['shopee', 'lazada', 'tiktok', 'online', 'online_store', 'walk_in', 'wholesale', 'fully_booked'])],
             'source' => ['nullable', 'string', 'max:100'],
             'reference' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:150'],
@@ -2305,7 +2306,7 @@ class InventoryTransactionController extends Controller
                 if ($damagedQuantity > 0) {
                     $product->increment('damaged_stock', $damagedQuantity);
                 }
-                if ($goodQuantity > 0 && $returnChannel && ! in_array($returnChannel, ['walk_in', 'fully_booked'], true)) {
+                if ($goodQuantity > 0 && $returnChannel && ! in_array($returnChannel, ['walk_in', 'online_store', 'fully_booked'], true)) {
                     ProductStockAllocation::firstOrCreate(['product_id' => $product->id])
                         ->increment($returnChannel, $goodQuantity);
                 }
@@ -2714,7 +2715,7 @@ class InventoryTransactionController extends Controller
     {
         return match (str_replace(['-', ' '], '_', strtolower(trim((string) $channel)))) {
             'shopee' => 'shopee', 'lazada' => 'lazada', 'tiktok' => 'tiktok',
-            'online', 'online_order', 'online_sales', 'event' => 'online', 'walk_in', 'walkin' => 'walk_in',
+            'online', 'online_order', 'online_sales', 'event' => 'online', 'online_store' => 'online_store', 'walk_in', 'walkin' => 'walk_in',
             'wholesale' => 'wholesale', 'fully_booked' => 'fully_booked',
             'national_bookstore', 'national_bookstore_pullout' => 'national_bookstore',
             default => null,

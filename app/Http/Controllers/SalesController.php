@@ -65,8 +65,18 @@ class SalesController extends Controller
             'note' => 'nullable|string|max:150',
             'walkin_remarks' => 'nullable|string|max:150',
             'order_date' => 'required|date',
-            'order_number' => 'nullable|string|max:255',
-            'customer_name' => 'nullable|string|max:255',
+            'order_number' => [
+                Rule::requiredIf(in_array(strtolower(str_replace(['-', ' '], '_', trim((string) ($request->sales_channel ?? $request->channel_type)))), ['online_store'], true)),
+                'nullable',
+                'string',
+                'max:255',
+            ],
+            'customer_name' => [
+                Rule::requiredIf(in_array(strtolower(str_replace(['-', ' '], '_', trim((string) ($request->sales_channel ?? $request->channel_type)))), ['online_store'], true)),
+                'nullable',
+                'string',
+                'max:255',
+            ],
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity' => 'required|integer|min:1',
@@ -91,8 +101,8 @@ class SalesController extends Controller
                     abort(403, 'You are not assigned to record sales for this channel.');
                 }
                 $status = $request->input('status', 'completed');
-                $paymentStatus = in_array($normalizedChannel, ['wholesale', 'walk_in'], true)
-                    ? $request->input('payment_status', $normalizedChannel === 'walk_in' ? 'paid' : 'unpaid')
+                $paymentStatus = in_array($normalizedChannel, ['wholesale', 'walk_in', 'online_store'], true)
+                    ? $request->input('payment_status', in_array($normalizedChannel, ['walk_in', 'online_store'], true) ? 'paid' : 'unpaid')
                     : 'not_applicable';
                 $deliveryStatus = in_array($normalizedChannel, ['wholesale', 'online', 'tiktok'], true)
                     ? $request->input('delivery_status', 'pending')
@@ -102,9 +112,11 @@ class SalesController extends Controller
                     'user_id' => auth()->id(),
                     'store_hub_id' => $request->store_hub_id,
                     'channel_type' => $channel,
-                    'order_number' => in_array($normalizedChannel, ['walk_in', 'online', 'wholesale'], true)
-                        ? $this->resolveOrderNumber($normalizedChannel)
-                        : ($request->input('order_number') ?? 'POS-'.time()),
+                    'order_number' => $normalizedChannel === 'online_store'
+                        ? $request->input('order_number')
+                        : (in_array($normalizedChannel, ['walk_in', 'online', 'wholesale'], true)
+                            ? $this->resolveOrderNumber($normalizedChannel)
+                            : ($request->input('order_number') ?? 'POS-'.time())),
                     'customer_name' => $request->customer_name ?? 'Walk-In Customer',
                     'order_date' => $request->order_date,
                     'date_of_arrangement' => $request->date_of_arrangement,
@@ -158,7 +170,7 @@ class SalesController extends Controller
                     ]);
 
                     if ($status === 'completed') {
-                        if ($normalizedChannel === 'walk_in') {
+                        if (in_array($normalizedChannel, ['walk_in', 'online_store'], true)) {
                             if ($product->unallocatedStock() < $quantity) {
                                 throw new \RuntimeException("Not enough unallocated physical stock for \"{$product->name}\".");
                             }
@@ -245,7 +257,13 @@ class SalesController extends Controller
             'deliveryDate' => 'nullable|date',
             'shipping_date' => 'nullable|date',
             'order_number' => [
-                Rule::requiredIf($channelForValidation === 'tiktok'),
+                Rule::requiredIf(in_array($channelForValidation, ['tiktok', 'online_store'], true)),
+                'nullable',
+                'string',
+                'max:255',
+            ],
+            'customer_name' => [
+                Rule::requiredIf($channelForValidation === 'online_store'),
                 'nullable',
                 'string',
                 'max:255',
@@ -336,13 +354,15 @@ class SalesController extends Controller
             ]);
         }
         $isTiktok = $channel === 'tiktok';
-        $orderNumber = in_array($channel, ['walk_in', 'online', 'wholesale'], true)
+        $orderNumber = $channel === 'online_store'
+            ? $request->input('order_number')
+            : (in_array($channel, ['walk_in', 'online', 'wholesale'], true)
             ? $this->resolveOrderNumber($channel)
             : ($channel === 'tiktok'
             ? $request->input('order_number')
             : (in_array($channel, ['shopee', 'lazada'], true)
                 ? ($request->filled('order_number') ? $request->input('order_number') : $this->resolveOrderNumber($channel))
-                : ($request->input('invoice_number') ?? $request->input('order_number'))));
+                : ($request->input('invoice_number') ?? $request->input('order_number')))));
         if (auth()->user()?->role === 'sales_associate' && $channel !== 'walk_in') {
             abort(403, 'Sales Associates can only record Walk-In sales.');
         }
@@ -415,7 +435,9 @@ class SalesController extends Controller
 
                 $stockKey = $product->id.':'.$stockCondition;
                 $requestedQuantities[$stockKey] = ($requestedQuantities[$stockKey] ?? 0) + $quantity;
-                $availableStocks[$stockKey] = max(0, (int) $product->stock);
+                $availableStocks[$stockKey] = in_array($channel, ['walk_in', 'online_store'], true)
+                    ? max(0, (int) $product->unallocatedStock())
+                    : max(0, (int) $product->stock);
             }
 
             $inventoryReady = collect($requestedQuantities)->every(
@@ -439,8 +461,8 @@ class SalesController extends Controller
             $discountAmount = $subTotal * ($additionalDiscountPct / 100);
             // Wholesale shipping is tracked separately and must not increase the sale total.
             $grandTotal = max(0, ($subTotal - $discountAmount) - $withholdingTaxAmount);
-            $paymentStatus = in_array($channel, ['wholesale', 'walk_in'], true)
-                ? $request->input('payment_status', $channel === 'walk_in' ? 'paid' : 'unpaid')
+            $paymentStatus = in_array($channel, ['wholesale', 'walk_in', 'online_store'], true)
+                ? $request->input('payment_status', in_array($channel, ['walk_in', 'online_store'], true) ? 'paid' : 'unpaid')
                 : 'not_applicable';
             $deliveryStatus = in_array($channel, ['wholesale', 'online', 'tiktok'], true)
                 ? $request->input('delivery_status', 'pending')
@@ -714,8 +736,8 @@ class SalesController extends Controller
                     ?? null;
 
                 $channel = $this->normalizeSalesChannel($pendingSale->sales_channel);
-                $paymentStatus = in_array($channel, ['wholesale', 'walk_in'], true)
-                    ? ($pendingSale->payment_status ?? ($channel === 'walk_in' ? 'paid' : 'unpaid'))
+                $paymentStatus = in_array($channel, ['wholesale', 'walk_in', 'online_store'], true)
+                    ? ($pendingSale->payment_status ?? (in_array($channel, ['walk_in', 'online_store'], true) ? 'paid' : 'unpaid'))
                     : 'not_applicable';
                 $deliveryStatus = in_array($channel, ['wholesale', 'online', 'tiktok'], true)
                     ? ($pendingSale->delivery_status ?? 'pending')
@@ -800,13 +822,13 @@ class SalesController extends Controller
                     ]);
 
                     $stockBefore = (int) $product->stock;
-                    $allocation = $channel !== 'walk_in'
+                    $allocation = ! in_array($channel, ['walk_in', 'online_store'], true)
                         ? ProductStockAllocation::where('product_id', $product->id)->lockForUpdate()->first()
                         : null;
-                    $channelStockBefore = $channel === 'walk_in'
+                    $channelStockBefore = in_array($channel, ['walk_in', 'online_store'], true)
                         ? $product->unallocatedStock()
                         : ($allocation ? (int) $allocation->{$channel} : $stockBefore);
-                    if ($channel === 'walk_in') {
+                    if (in_array($channel, ['walk_in', 'online_store'], true)) {
                         if ($product->unallocatedStock() < $quantity) {
                             throw ValidationException::withMessages(['stock' => "Not enough unallocated physical stock for {$product->name}."]);
                         }
@@ -1288,7 +1310,7 @@ class SalesController extends Controller
             $conditionStock = $stockCondition === 'damaged'
                 ? 0
                 : (int) ($product?->stock ?? 0);
-            $channelStock = $channel === 'walk_in'
+            $channelStock = in_array($channel, ['walk_in', 'online_store'], true)
                 ? (int) ($product?->unallocatedStock() ?? 0)
                 : (int) ($product?->stockAllocation?->{$channel} ?? 0);
             $available = $stockCondition === 'damaged'
@@ -1318,7 +1340,7 @@ class SalesController extends Controller
 
     private function confirmedChannelSales($productIds, string $channel)
     {
-        if ($channel === 'walk_in' || $channel === '') {
+        if (in_array($channel, ['walk_in', 'online_store'], true) || $channel === '') {
             return collect();
         }
 

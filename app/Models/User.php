@@ -26,6 +26,7 @@ class User extends Authenticatable
         'tiktok',
         'wholesale',
         'online',
+        'online_store',
         'walk_in',
     ];
 

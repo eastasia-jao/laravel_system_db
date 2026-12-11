@@ -2,7 +2,7 @@
 
 @section('content')
 @php
-    $reportableChannels = ['online', 'wholesale', 'walk_in'];
+    $reportableChannels = ['online', 'online_store', 'wholesale', 'walk_in'];
     $currentUser = auth()->user();
     $assignedReportChannels = collect($currentUser?->sales_channels ?? [])
         ->map(fn ($channel) => strtolower(str_replace(['-', ' '], '_', (string) $channel)))
@@ -33,7 +33,7 @@
         $salesActions[] = ['label' => 'Sales Report', 'icon' => 'fa-chart-line', 'url' => route('hub.report', ['hub' => $hub->id, 'channel' => $reportChannel])];
     }
     if ($hub->is_head_office && $currentUser?->can('view-sales-reports')) {
-        foreach (['online' => 'Online Returns', 'wholesale' => 'Wholesale Returns', 'walk_in' => 'Walk-In Returns'] as $channel => $label) {
+        foreach (['online' => 'Online Returns', 'online_store' => 'Online Store Returns', 'wholesale' => 'Wholesale Returns', 'walk_in' => 'Walk-In Returns'] as $channel => $label) {
             if ($currentUser->hasSalesChannel($channel)) {
                 $action = [
                     'label' => $label,

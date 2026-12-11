@@ -51,8 +51,8 @@ class UserController extends Controller
             ],
             'sales_channels' => ['nullable', 'array'],
             'sales_channels.*' => [Rule::in($request->input('role') === 'sales_marketing_staff'
-                ? ['shopee', 'lazada', 'online', 'walk_in', 'wholesale', 'tiktok', 'fully_booked']
-                : ['shopee', 'lazada', 'online', 'walk_in', 'wholesale', 'tiktok'])],
+                ? ['shopee', 'lazada', 'online', 'online_store', 'walk_in', 'wholesale', 'tiktok', 'fully_booked']
+                : ['shopee', 'lazada', 'online', 'online_store', 'walk_in', 'wholesale', 'tiktok'])],
         ]);
 
         DB::transaction(function () use ($request) {
@@ -153,8 +153,8 @@ class UserController extends Controller
             ],
             'sales_channels' => ['nullable', 'array'],
             'sales_channels.*' => [Rule::in($request->input('role') === 'sales_marketing_staff'
-                ? ['shopee', 'lazada', 'online', 'walk_in', 'wholesale', 'tiktok', 'fully_booked']
-                : ['shopee', 'lazada', 'online', 'walk_in', 'wholesale', 'tiktok'])],
+                ? ['shopee', 'lazada', 'online', 'online_store', 'walk_in', 'wholesale', 'tiktok', 'fully_booked']
+                : ['shopee', 'lazada', 'online', 'online_store', 'walk_in', 'wholesale', 'tiktok'])],
         ];
 
         $request->validate($rules);

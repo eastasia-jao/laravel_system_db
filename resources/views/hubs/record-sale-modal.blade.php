@@ -438,6 +438,7 @@
         'tiktok' => 'TikTok Sales',
         'wholesale' => 'Wholesale Sales',
         'online' => 'Online Orders',
+        'online_store' => 'Online Store',
         'walk_in' => 'Walk-In Sales',
     ];
     $assignedChannels = auth()->user()?->usesAssignedSalesChannels()
@@ -1336,6 +1337,7 @@ document.addEventListener('DOMContentLoaded', function () {
             tiktok: 'TikTok',
             wholesale: 'Wholesale',
             online: 'Online',
+            online_store: 'Online Store',
             walk_in: 'Walk-in',
         };
         if (channelBadge) {
@@ -1347,16 +1349,16 @@ document.addEventListener('DOMContentLoaded', function () {
         const platformOrderNumberInput = platformOrderNumberField?.querySelector('input[name="order_number"]');
         const platformOrderNumberLabel = document.getElementById('platformOrderNumberLabel');
         const platformOrderNumberHelp = document.getElementById('platformOrderNumberHelp');
-        const usesPlatformOrderNumber = ['tiktok', 'shopee', 'lazada'].includes(rawVal);
+        const usesPlatformOrderNumber = ['tiktok', 'shopee', 'lazada', 'online_store'].includes(rawVal);
         if (platformOrderNumberField && automaticOrderNumberField && platformOrderNumberInput) {
             platformOrderNumberField.style.display = usesPlatformOrderNumber ? '' : 'none';
             automaticOrderNumberField.style.display = usesPlatformOrderNumber ? 'none' : '';
             platformOrderNumberInput.disabled = !usesPlatformOrderNumber;
-            platformOrderNumberInput.required = rawVal === 'tiktok';
+            platformOrderNumberInput.required = ['tiktok', 'online_store'].includes(rawVal);
             const isMarketplaceInvoice = ['shopee', 'lazada'].includes(rawVal);
-            platformOrderNumberInput.placeholder = isMarketplaceInvoice ? 'Enter invoice number (optional)' : 'Enter the platform order number';
-            if (platformOrderNumberLabel) platformOrderNumberLabel.textContent = isMarketplaceInvoice ? 'Invoice No.' : 'Platform Order Number';
-            if (platformOrderNumberHelp) platformOrderNumberHelp.textContent = isMarketplaceInvoice ? 'Leave blank to generate an invoice number automatically.' : '';
+            platformOrderNumberInput.placeholder = rawVal === 'online_store' ? 'Enter the Online Store order number' : (isMarketplaceInvoice ? 'Enter invoice number (optional)' : 'Enter the platform order number');
+            if (platformOrderNumberLabel) platformOrderNumberLabel.textContent = rawVal === 'online_store' ? 'Order Number' : (isMarketplaceInvoice ? 'Invoice No.' : 'Platform Order Number');
+            if (platformOrderNumberHelp) platformOrderNumberHelp.textContent = rawVal === 'online_store' ? 'Enter the customer order number manually.' : (isMarketplaceInvoice ? 'Leave blank to generate an invoice number automatically.' : '');
         }
         const marketplaceMop = document.querySelector('#marketplaceExtraFields .mop-select');
         const marketplaceMopButton = document.getElementById('marketplaceMopButton');
@@ -1420,7 +1422,7 @@ document.addEventListener('DOMContentLoaded', function () {
             activeContainerId = 'wholesaleExtraFields';
         } else if (rawVal === 'online') {
             activeContainerId = 'onlineExtraFields';
-        } else if (rawVal === 'walk_in') {
+        } else if (rawVal === 'walk_in' || rawVal === 'online_store') {
             activeContainerId = 'walkInExtraFields';
         }
 
@@ -1780,7 +1782,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (grandTotalInput) grandTotalInput.value = onlineGrandTotal.toFixed(2);
             if (proofAmountInput) proofAmountInput.value = onlineGrandTotal.toFixed(2);
             if (differenceInput) differenceInput.value = difference.toFixed(2);
-        } else if (channelVal === 'walk_in') {
+        } else if (channelVal === 'walk_in' || channelVal === 'online_store') {
             const subTotalInput = document.getElementById('walkInSubTotal');
             const grandTotalInput = document.getElementById('walkInGrandTotal');
             const addDiscInput = document.getElementById('walkInAdditionalDiscount');

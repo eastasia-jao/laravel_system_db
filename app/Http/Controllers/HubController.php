@@ -22,7 +22,7 @@ class HubController extends Controller
 {
     use AuthorizesRequests;
 
-    private const DASHBOARD_STOCK_CHANNELS = ['online', 'wholesale', 'walk_in', 'shopee', 'lazada', 'tiktok'];
+    private const DASHBOARD_STOCK_CHANNELS = ['online', 'online_store', 'wholesale', 'walk_in', 'shopee', 'lazada', 'tiktok'];
 
     private function inventoryHealthQuery(array $scopeIds, ?string $stockChannel)
     {
@@ -42,7 +42,7 @@ class HubController extends Controller
         }
 
         $query->leftJoin('product_stock_allocations', 'product_stock_allocations.product_id', '=', 'products.id');
-        if ($stockChannel === 'walk_in') {
+        if (in_array($stockChannel, ['walk_in', 'online_store'], true)) {
             $allocated = implode(' + ', array_map(
                 fn ($channel) => "COALESCE(product_stock_allocations.{$channel}, 0)",
                 ['online', 'wholesale', 'shopee', 'lazada', 'tiktok']
@@ -115,7 +115,7 @@ class HubController extends Controller
         }
 
         $user = auth()->user();
-        $allowedDashboardChannels = self::DASHBOARD_STOCK_CHANNELS;
+        $allowedDashboardChannels = array_merge(self::DASHBOARD_STOCK_CHANNELS, ['online_store']);
         $dashboardChannelValues = $user?->role === 'sales_marketing_staff'
             ? collect($user->sales_channels ?? [])
                 ->map(fn ($channel) => strtolower(str_replace(['-', ' '], '_', (string) $channel)))
@@ -123,7 +123,7 @@ class HubController extends Controller
                 ->unique()
                 ->values()
                 ->all()
-            : ['online', 'wholesale', 'walk_in'];
+            : ['online', 'online_store', 'wholesale', 'walk_in'];
         $filters = $request->validate([
             'hub_id' => ['nullable', 'integer'],
             'date' => ['nullable', 'date_format:Y-m-d'],
@@ -226,7 +226,7 @@ class HubController extends Controller
         if ($dashboardChannel) {
             $salesQuery->whereRaw("LOWER(REPLACE(REPLACE(channel_type, '-', '_'), ' ', '_')) = ?", [$dashboardChannel]);
         }
-        $channelComparisonKeys = ['online', 'wholesale', 'walk_in'];
+        $channelComparisonKeys = ['online', 'online_store', 'wholesale', 'walk_in'];
         $marketplaceComparisonChannels = $dashboardHubs->whereIn('id', $scopeIds)->contains('is_head_office', true)
             ? ($dashboardChannel
                 ? collect([$dashboardChannel])->filter(fn ($channel) => in_array($channel, $channelComparisonKeys, true))
@@ -331,7 +331,7 @@ class HubController extends Controller
             'walk_in' => ['label' => 'Walk-In', 'icon' => 'fa-cash-register', 'color' => 'secondary'],
         ];
         $availableChannels = $scopedHubs->contains('is_head_office', true)
-            ? ['online', 'wholesale', 'walk_in']
+            ? ['online', 'online_store', 'wholesale', 'walk_in']
             : ['walk_in'];
         if ($user?->role === 'sales_marketing_staff') {
             $availableChannels = array_values(array_intersect($availableChannels, $assignedChannels->all()));

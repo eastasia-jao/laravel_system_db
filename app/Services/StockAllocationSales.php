@@ -91,6 +91,7 @@ class StockAllocationSales
 
         return match ($normalized) {
             'online_order', 'online_sales', 'event', 'fully_booked' => 'online',
+            'online_store' => 'online_store',
             'walk_in', 'walkin' => 'walk_in',
             'wholesale', 'shopee', 'lazada', 'tiktok' => $normalized,
             default => 'online',

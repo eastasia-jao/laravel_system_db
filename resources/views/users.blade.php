@@ -216,7 +216,7 @@
                                 <div class="channel-panel p-3" id="create_channels_panel" style="display:none;">
                                     <label class="small text-muted fw-semibold">Sales Channels <span class="fw-normal">(Inventory or Sales/Marketing Staff)</span></label>
                                     <div class="channel-options-grid mt-2">
-                                        @foreach(['shopee' => 'Shopee', 'lazada' => 'Lazada', 'online' => 'Online Orders', 'walk_in' => 'Walk-In', 'wholesale' => 'Wholesale', 'tiktok' => 'TikTok', 'fully_booked' => 'Fully Booked'] as $value => $label)
+                                        @foreach(['shopee' => 'Shopee', 'lazada' => 'Lazada', 'online' => 'Online Orders', 'online_store' => 'Online Store', 'walk_in' => 'Walk-In', 'wholesale' => 'Wholesale', 'tiktok' => 'TikTok', 'fully_booked' => 'Fully Booked'] as $value => $label)
                                             <label class="channel-option" @if($value === 'fully_booked') data-sales-marketing-only @endif><input class="form-check-input create-channel me-1" type="checkbox" name="sales_channels[]" value="{{ $value }}" @checked(in_array($value, old('sales_channels', []), true))> {{ $label }}</label>
                                         @endforeach
                                     </div>
@@ -334,7 +334,7 @@
                                 <div class="channel-panel p-3" id="edit_channels_panel" style="display:none;">
                                     <label class="small text-muted fw-semibold">Sales Channels <span class="fw-normal">(Inventory or Sales/Marketing Staff)</span></label>
                                     <div class="channel-options-grid mt-2" id="edit_channels">
-                                        @foreach(['shopee' => 'Shopee', 'lazada' => 'Lazada', 'online' => 'Online Orders', 'walk_in' => 'Walk-In', 'wholesale' => 'Wholesale', 'tiktok' => 'TikTok', 'fully_booked' => 'Fully Booked'] as $value => $label)
+                                        @foreach(['shopee' => 'Shopee', 'lazada' => 'Lazada', 'online' => 'Online Orders', 'online_store' => 'Online Store', 'walk_in' => 'Walk-In', 'wholesale' => 'Wholesale', 'tiktok' => 'TikTok', 'fully_booked' => 'Fully Booked'] as $value => $label)
                                             <label class="channel-option" @if($value === 'fully_booked') data-sales-marketing-only @endif><input class="form-check-input edit-channel me-1" type="checkbox" name="sales_channels[]" value="{{ $value }}"> {{ $label }}</label>
                                         @endforeach
                                     </div>

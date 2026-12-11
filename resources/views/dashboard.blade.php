@@ -160,7 +160,7 @@
                 <label for="dashboardChannel" class="form-label filter-title mb-1">Sales channel</label>
                 <select name="channel" id="dashboardChannel" class="form-select" onchange="submitDashboardFilters(this.form)">
                     @foreach($dashboardChannelOptions as $channelOption)
-                        <option value="{{ $channelOption }}" @selected($dashboardChannel === $channelOption)>{{ ['shopee' => 'Shopee', 'lazada' => 'Lazada', 'tiktok' => 'TikTok', 'online' => 'Online', 'wholesale' => 'Wholesale', 'walk_in' => 'Walk-In'][$channelOption] }}</option>
+                        <option value="{{ $channelOption }}" @selected($dashboardChannel === $channelOption)>{{ ['shopee' => 'Shopee', 'lazada' => 'Lazada', 'tiktok' => 'TikTok', 'online' => 'Online', 'online_store' => 'Online Store', 'wholesale' => 'Wholesale', 'walk_in' => 'Walk-In'][$channelOption] }}</option>
                     @endforeach
                 </select>
             </div>
