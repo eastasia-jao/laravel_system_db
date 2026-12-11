@@ -244,7 +244,7 @@
         @endcan
     </ul>
 
-    <div class="pt-3 border-top d-flex align-items-center gap-2">
+    <div class="sidebar-account pt-3 border-top d-flex align-items-center gap-2">
         <div class="sidebar-user-copy d-flex flex-column" style="min-width: 0; flex: 1 1 auto;">
             <span class="fw-semibold text-dark" style="font-size: .78rem; line-height: 1.2; white-space: nowrap;">{{ Auth::user()->name }}</span>
             <div class="d-flex align-items-center justify-content-between gap-2 mt-1">

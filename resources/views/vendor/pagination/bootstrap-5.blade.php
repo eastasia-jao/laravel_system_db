@@ -9,7 +9,8 @@
         {{ __('results') }}
     </p>
     @if ($paginator->hasPages())
-        <ul class="pagination mb-0">
+        <div class="pagination-controls">
+        <ul class="pagination pagination-desktop d-none d-md-flex mb-0">
             @if ($paginator->onFirstPage())
                 <li class="page-item disabled" aria-disabled="true" aria-label="{{ __('pagination.previous') }}">
                     <span class="page-link" aria-hidden="true">&lsaquo;</span>
@@ -45,5 +46,33 @@
                 </li>
             @endif
         </ul>
+        <ul class="pagination pagination-mobile d-flex d-md-none mb-0">
+            @if ($paginator->onFirstPage())
+                <li class="page-item disabled" aria-disabled="true">
+                    <span class="page-link" aria-hidden="true">&lsaquo;</span>
+                </li>
+            @else
+                <li class="page-item">
+                    <a class="page-link" href="{{ $paginator->previousPageUrl() }}" rel="prev" aria-label="{{ __('pagination.previous') }}">&lsaquo;</a>
+                </li>
+            @endif
+
+            <li class="page-item disabled" aria-current="page">
+                <span class="page-link pagination-mobile-status">
+                    {{ __('Page') }} {{ $paginator->currentPage() }} {{ __('of') }} {{ $paginator->lastPage() }}
+                </span>
+            </li>
+
+            @if ($paginator->hasMorePages())
+                <li class="page-item">
+                    <a class="page-link" href="{{ $paginator->nextPageUrl() }}" rel="next" aria-label="{{ __('pagination.next') }}">&rsaquo;</a>
+                </li>
+            @else
+                <li class="page-item disabled" aria-disabled="true">
+                    <span class="page-link" aria-hidden="true">&rsaquo;</span>
+                </li>
+            @endif
+        </ul>
+        </div>
     @endif
 </nav>

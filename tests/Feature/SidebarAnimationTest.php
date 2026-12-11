@@ -42,4 +42,27 @@ class SidebarAnimationTest extends TestCase
             $sidebar
         );
     }
+
+    public function test_mobile_sidebar_keeps_the_account_footer_pinned_and_readable(): void
+    {
+        $css = file_get_contents(resource_path('css/app.css'));
+        $sidebar = file_get_contents(resource_path('views/layouts/sidebar.blade.php'));
+
+        $this->assertStringContainsString('sidebar-account pt-3 border-top', $sidebar);
+        $this->assertStringContainsString('#appSidebar .sidebar-account { flex: 0 0 auto;', $css);
+        $this->assertStringContainsString('#appSidebar .sidebar-account #sidebarClock { display: none !important; }', $css);
+        $this->assertStringContainsString('.pagination-summary { flex-direction: column;', $css);
+    }
+
+    public function test_mobile_pagination_uses_compact_previous_page_and_next_controls(): void
+    {
+        $css = file_get_contents(resource_path('css/app.css'));
+        $pagination = file_get_contents(resource_path('views/vendor/pagination/bootstrap-5.blade.php'));
+
+        $this->assertStringContainsString('pagination-desktop d-none d-md-flex', $pagination);
+        $this->assertStringContainsString('pagination-mobile d-flex d-md-none', $pagination);
+        $this->assertStringContainsString('pagination-mobile-status', $pagination);
+        $this->assertStringContainsString("{{ __('Page') }} {{ \$paginator->currentPage() }}", $pagination);
+        $this->assertStringContainsString('.pagination-mobile { justify-content: center; }', $css);
+    }
 }
