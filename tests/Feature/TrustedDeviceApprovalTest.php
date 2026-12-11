@@ -95,6 +95,15 @@ class TrustedDeviceApprovalTest extends TestCase
             ->assertRedirect(route('trusted-devices.index'));
         $this->assertNotNull($adminNotification->fresh()->read_at);
 
+        $this->get(route('trusted-devices.index'))
+            ->assertOk()
+            ->assertSee('id="trustedDeviceConfirmModal"', false)
+            ->assertSee('modal-dialog modal-dialog-centered', false)
+            ->assertSee('data-device-confirm', false)
+            ->assertSee('pendingForm.requestSubmit();', false)
+            ->assertDontSee("confirm('Approve this device?')", false)
+            ->assertDontSee("confirm('Reject this device request?')", false);
+
         $this->actingAs($staff)
             ->withSession(['trusted_device_id' => $pendingDevice->id, 'requires_device_approval' => true]);
         $this->get(route('dashboard'))->assertRedirect(route('device-approval.pending'));
