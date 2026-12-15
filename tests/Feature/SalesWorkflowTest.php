@@ -339,8 +339,9 @@ class SalesWorkflowTest extends TestCase
 
         $this->get(route('hub.dashboard', $hub->id))
             ->assertOk()
-            ->assertSee('alreadySelectedProduct', false)
-            ->assertSee('This product is already added.', false);
+            ->assertSee('findAlreadySelectedProductRow', false)
+            ->assertDontSee('alreadySelectedProduct', false)
+            ->assertDontSee('This product is already added.', false);
     }
 
     public function test_tiktok_customer_lookup_searches_existing_customers_by_name(): void

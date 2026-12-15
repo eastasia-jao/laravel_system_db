@@ -1159,11 +1159,10 @@ document.addEventListener('DOMContentLoaded', function () {
             channel_available_stock: Number(product.channel_available_stock ?? product.stock ?? 0),
             good_stock_available: Number(product.good_stock_available ?? product.stock ?? 0),
         }), true, 'item_id');
-    const alreadySelectedProduct = (currentRow, productId) => (
+    const findAlreadySelectedProductRow = (currentRow, productId) => (
         [...document.querySelectorAll('#productRowsContainer .product-row')]
-            .filter(otherRow => otherRow !== currentRow
+            .find(otherRow => otherRow !== currentRow
                 && String(otherRow.querySelector('.product-id')?.value || '') === String(productId))
-            .length > 0
     );
     const bindProductSearch = row => {
         const input = row.querySelector('.product-search');
@@ -1187,14 +1186,23 @@ document.addEventListener('DOMContentLoaded', function () {
                 ].some(identifier => String(identifier || '').trim().toLowerCase() === value)
             );
             if (product) {
-                if (alreadySelectedProduct(row, product.id)) {
+                const existingRow = findAlreadySelectedProductRow(row, product.id);
+                if (existingRow) {
+                    const existingQty = existingRow.querySelector('.qty-input');
+                    const newQty = existingQty ? (parseInt(existingQty.value || '1', 10) || 1) + 1 : 1;
+                    const availableStock = Number(existingRow.dataset.channel_available_stock || 0);
+                    const goodStock = Number(existingRow.dataset.good_stock_available || 0);
+                    const maxStock = Math.min(availableStock, goodStock);
+                    if (existingQty) {
+                        existingQty.value = String(maxStock > 0 ? Math.min(newQty, maxStock) : newQty);
+                        existingQty.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
                     hidden.value = '';
                     input.value = '';
-                    input.setCustomValidity('This product is already added.');
+                    input.setCustomValidity('');
                     Object.keys(row.dataset).forEach(key => delete row.dataset[key]);
                     updateRowDisplay(row);
                     calculateTotals();
-                    window.AppAlert?.show('This product is already added.', 'warning');
                     return;
                 }
 
