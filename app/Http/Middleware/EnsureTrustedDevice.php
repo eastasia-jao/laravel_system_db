@@ -13,6 +13,12 @@ class EnsureTrustedDevice
 {
     public function handle(Request $request, Closure $next): Response
     {
+        if ($request->user()?->isAdmin()) {
+            $request->session()->forget(['trusted_device_id', 'requires_device_approval']);
+
+            return $next($request);
+        }
+
         // Sessions that existed before this feature was deployed remain valid until
         // their normal logout/idle timeout. Every subsequent login is enrolled.
         if (! $request->session()->has('trusted_device_id')) {

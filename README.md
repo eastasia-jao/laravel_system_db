@@ -39,16 +39,16 @@ For local development, `composer run dev` starts the web server, queue processes
 
 ## Trusted device approval
 
-Every fresh login is tied to a browser-based trusted-device record. This does not require a desktop launcher.
+Fresh logins for non-administrator staff are tied to a browser-based trusted-device record. Administrator accounts bypass device approval so an administrator is always available to review staff requests. This does not require a desktop launcher.
 
 1. Run the database migrations before enabling the new application version.
-2. The first administrator to sign in enrolls the initial trusted browser automatically. Do this from the administrator's intended workstation immediately after deployment.
-3. Every later unrecognized browser is sent to the Device Approval page and cannot open protected system pages.
+2. Administrators sign in normally without creating a device-approval request.
+3. Every unrecognized non-administrator staff browser is sent to the Device Approval page and cannot open protected system pages.
 4. An administrator opens **Trusted Devices** from the sidebar, verifies the staff member, device name, request time, and IP address, then approves or rejects the request.
-5. Approved browsers receive a secure token for 180 days. Only a one-way hash of the token is stored in the database.
-6. Administrators can revoke an approved browser from **Trusted Devices**. Revocation blocks that browser on its next request. The currently used administrator browser cannot revoke itself.
+5. Approved staff browsers receive a secure token for 180 days. Only a one-way hash of the token is stored in the database.
+6. Administrators can revoke an approved staff browser from **Trusted Devices**. Revocation blocks that browser on its next request.
 
-Clearing cookies, using private browsing, changing browser profiles, or reinstalling the browser creates a new approval request. Existing authenticated sessions at deployment are allowed to finish their normal session; the device check begins at their next login. Device approval supplements passwords, role permissions, and the idle-session timeout—it does not replace them.
+For non-administrator staff, clearing cookies, using private browsing, changing browser profiles, or reinstalling the browser creates a new approval request. Existing authenticated staff sessions at deployment are allowed to finish their normal session; the device check begins at their next login. Device approval supplements passwords, role permissions, and the idle-session timeout; it does not replace them.
 
 ## Testing and builds
 

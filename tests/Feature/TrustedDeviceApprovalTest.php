@@ -22,7 +22,7 @@ class TrustedDeviceApprovalTest extends TestCase
         Cache::flush();
     }
 
-    public function test_first_administrator_device_is_enrolled_to_prevent_deployment_lockout(): void
+    public function test_administrator_login_bypasses_device_approval(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
 
@@ -30,26 +30,45 @@ class TrustedDeviceApprovalTest extends TestCase
             'username' => $admin->username,
             'password' => 'password',
         ])->assertRedirect(route('dashboard', absolute: false))
-            ->assertCookie(TrustedDevice::COOKIE_NAME);
+            ->assertCookieMissing(TrustedDevice::COOKIE_NAME);
 
-        $device = TrustedDevice::sole();
-        $this->assertSame(TrustedDevice::STATUS_APPROVED, $device->status);
-        $this->assertSame($admin->id, $device->approved_by);
-        $this->assertSame(64, strlen($device->token_hash));
-        $this->assertDatabaseHas('staff_activity_logs', [
+        $this->assertDatabaseCount('trusted_devices', 0);
+        $this->assertDatabaseMissing('staff_activity_logs', [
             'user_id' => $admin->id,
-            'action_type' => 'trusted_device_bootstrapped',
+            'action_type' => 'trusted_device_requested',
         ]);
 
         $this->get(route('trusted-devices.index'))
             ->assertOk()
-            ->assertSee('Trusted Devices')
-            ->assertSee($device->name);
+            ->assertSee('Trusted Devices');
 
         $this->get(route('privacy'))
             ->assertOk()
             ->assertSee('Device approval')
             ->assertSee('one-way hash');
+    }
+
+    public function test_administrator_already_waiting_for_approval_is_released_to_dashboard(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $device = TrustedDevice::create([
+            'token_hash' => hash('sha256', 'legacy-pending-admin-device-token-that-is-long-enough'),
+            'name' => 'Windows / Edge',
+            'status' => TrustedDevice::STATUS_PENDING,
+            'requested_by' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->withSession([
+                'trusted_device_id' => $device->id,
+                'requires_device_approval' => true,
+            ])
+            ->get(route('device-approval.pending'))
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionMissing('trusted_device_id')
+            ->assertSessionMissing('requires_device_approval');
+
+        $this->get(route('dashboard'))->assertOk();
     }
 
     public function test_new_device_is_blocked_until_an_administrator_approves_it(): void
@@ -309,18 +328,18 @@ class TrustedDeviceApprovalTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_administrator_cannot_revoke_the_current_device(): void
+    public function test_administrator_can_revoke_a_legacy_admin_device_record(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $device = $this->approvedDevice($admin, 'Current Admin PC');
+        $device = $this->approvedDevice($admin, 'Legacy Admin PC');
 
         $this->actingAs($admin)
             ->withSession(['trusted_device_id' => $device->id])
             ->patch(route('trusted-devices.revoke', $device))
             ->assertRedirect()
-            ->assertSessionHas('error');
+            ->assertSessionHas('success', 'Device access revoked.');
 
-        $this->assertTrue($device->fresh()->isApproved());
+        $this->assertSame(TrustedDevice::STATUS_REVOKED, $device->fresh()->status);
     }
 
     public function test_pending_user_can_give_the_device_a_recognizable_name(): void

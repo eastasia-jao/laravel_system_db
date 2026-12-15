@@ -16,6 +16,12 @@ class TrustedDeviceAccess
 
     public static function registerLogin(Request $request, User $user): array
     {
+        if ($user->isAdmin()) {
+            $request->session()->forget(['trusted_device_id', 'requires_device_approval']);
+
+            return ['device' => null, 'token' => null, 'pending' => false];
+        }
+
         $rawToken = (string) $request->cookie(TrustedDevice::COOKIE_NAME, '');
         $device = self::findByTokenAndUser($rawToken, $user);
 
@@ -40,10 +46,9 @@ class TrustedDeviceAccess
         $knownBrowserToken = is_string($rawToken) && strlen($rawToken) >= 40
             && TrustedDevice::query()->where('token_hash', hash('sha256', $rawToken))->exists();
         $rawToken = $knownBrowserToken ? $rawToken : Str::random(80);
-        // The first administrator establishes the approval chain. Once any device
-        // has ever been approved, losing all approved devices requires deliberate
-        // operator recovery instead of silently reopening enrollment.
-        $bootstrapApproval = ($user->isAdmin() || app()->environment('testing'))
+        // Testing may bootstrap the first staff device so feature tests can establish
+        // the approval chain without weakening production enrollment behavior.
+        $bootstrapApproval = app()->environment('testing')
             && ! TrustedDevice::query()->whereNotNull('approved_at')->exists();
 
         $device = TrustedDevice::create([

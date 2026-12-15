@@ -14,6 +14,12 @@ class TrustedDeviceController extends Controller
 {
     public function pending(Request $request): View|RedirectResponse
     {
+        if ($request->user()->isAdmin()) {
+            $request->session()->forget(['trusted_device_id', 'requires_device_approval']);
+
+            return redirect()->route('dashboard');
+        }
+
         $device = TrustedDevice::find($request->session()->get('trusted_device_id'));
         if ($device && (int) $device->requested_by !== (int) $request->user()->id) {
             return $this->endUnauthorizedSession($request);
