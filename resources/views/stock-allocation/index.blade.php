@@ -257,7 +257,9 @@
                                     <td>{{ $row['allocations'][$channel] }}</td>
                                 @endforeach
                                 <td>
-                                    @if($row['overstock'])
+                                    @if($row['skipped'] ?? false)
+                                        <span class="badge text-bg-secondary">Skipped — zero stock</span>
+                                    @elseif($row['overstock'])
                                         <span class="badge text-bg-danger">Exceeds stock by {{ $total - $row['physical_stock'] }}</span>
                                     @elseif($row['physical_stock_changed'])
                                         <span class="badge text-bg-warning">Physical stock changed</span>

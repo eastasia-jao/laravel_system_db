@@ -178,6 +178,13 @@ class StockAllocationHeadOfficeScopeTest extends TestCase
             'stock' => 12,
             'status' => 'active',
         ]);
+        $zeroProduct = Product::create([
+            'store_hub_id' => $headOffice->id,
+            'item_id' => 'ALLOC-ZERO',
+            'name' => 'Zero Stock Worksheet Item',
+            'stock' => 0,
+            'status' => 'active',
+        ]);
         $admin = User::factory()->create(['role' => 'admin']);
 
         $index = $this->actingAs($admin)->get(route('stock-allocation.index', ['hub_id' => $headOffice->id]));
@@ -196,6 +203,11 @@ class StockAllocationHeadOfficeScopeTest extends TestCase
         file_put_contents($exportPath, $export->getContent());
         $exportRows = XlsxTable::read($exportPath);
         $this->assertSame('ITEM ID', $exportRows[0][0]);
+        $worksheetZip = new \ZipArchive;
+        $this->assertTrue($worksheetZip->open($exportPath) === true);
+        $sheetXml = $worksheetZip->getFromName('xl/worksheets/sheet1.xml');
+        $worksheetZip->close();
+        $this->assertStringContainsString('<sheetProtection', $sheetXml);
         @unlink($exportPath);
 
         $exportAll = $this->actingAs($admin)->post(route('stock-allocation.export'), [
@@ -213,6 +225,7 @@ class StockAllocationHeadOfficeScopeTest extends TestCase
         $workbook = ProductExportWorkbook::fromRows([
             ['ITEM ID', 'Product Name', 'Total Physical Stocks', 'Online', 'Wholesale', 'Shopee', 'Lazada', 'Tiktok', 'Online Store'],
             [CsvIdentifier::write($product->item_id, 'Item ID'), 'Allocation Worksheet Item', 20, 5, 3, 2, 2, 2, 3],
+            [CsvIdentifier::write($zeroProduct->item_id, 'Item ID'), 'Zero Stock Worksheet Item', 0, 9, 9, 9, 9, 9, 9],
         ]);
         $path = tempnam(sys_get_temp_dir(), 'allocation') ?: '/tmp/allocation.xlsx';
         file_put_contents($path, $workbook);
@@ -229,6 +242,7 @@ class StockAllocationHeadOfficeScopeTest extends TestCase
         $review = session('allocation_import_review');
         $this->assertIsArray($review);
         $this->assertFalse($review['has_errors']);
+        $this->assertTrue(collect($review['rows'])->contains(fn ($row) => ($row['skipped'] ?? false) && $row['item_id'] === 'ALLOC-ZERO'));
 
         $this->actingAs($admin)
             ->post(route('stock-allocation.import.confirm'), ['hub_id' => $headOffice->id])
@@ -238,6 +252,9 @@ class StockAllocationHeadOfficeScopeTest extends TestCase
         $allocation = ProductStockAllocation::where('product_id', $product->id)->firstOrFail();
         $this->assertSame(5, (int) $allocation->online);
         $this->assertSame(3, (int) $allocation->online_store);
+        $this->assertDatabaseMissing('product_stock_allocations', [
+            'product_id' => $zeroProduct->id,
+        ]);
 
         @unlink($path);
     }

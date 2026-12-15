@@ -187,7 +187,11 @@ class StockAllocationController extends Controller
 
         $filename = 'StockAllocations_'.$hub->code.'_'.now()->format('Ymd_His').'.xlsx';
 
-        return response(ProductExportWorkbook::fromRows($rows), 200, [
+        return response(ProductExportWorkbook::fromRows(
+            $rows,
+            ['ITEM ID', 'Product Name', 'Total Physical Stocks'],
+            ['Online', 'Wholesale', 'Shopee', 'Lazada', 'Tiktok', 'Online Store']
+        ), 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ]);
@@ -255,6 +259,27 @@ class StockAllocationController extends Controller
             }
 
             $physicalStock = $this->allocationNumber($value('total_physical_stocks'), "Row {$line} Total Physical Stocks");
+            if ((int) $product->stock === 0) {
+                $rows[] = [
+                    'product_id' => $product->id,
+                    'item_id' => $itemId,
+                    'name' => $product->name,
+                    'physical_stock' => 0,
+                    'worksheet_physical_stock' => $physicalStock,
+                    'physical_stock_changed' => false,
+                    'overstock' => false,
+                    'skipped' => true,
+                    'allocations' => [
+                        'online' => 0,
+                        'wholesale' => 0,
+                        'shopee' => 0,
+                        'lazada' => 0,
+                        'tiktok' => 0,
+                        'online_store' => 0,
+                    ],
+                ];
+                continue;
+            }
             $allocations = [];
             foreach (['online', 'wholesale', 'shopee', 'lazada', 'tiktok', 'online_store'] as $channel) {
                 $allocations[$channel] = $this->allocationNumber($value($channel), "Row {$line} ".$this->allocationHeaderLabel($channel));
@@ -270,6 +295,7 @@ class StockAllocationController extends Controller
                 'worksheet_physical_stock' => $physicalStock,
                 'physical_stock_changed' => $physicalStock !== (int) $product->stock,
                 'overstock' => $overstock,
+                'skipped' => false,
                 'allocations' => $allocations,
             ];
         }
@@ -314,6 +340,9 @@ class StockAllocationController extends Controller
 
         DB::transaction(function () use ($validated, $rows) {
             foreach ($rows as $row) {
+                if ($row['skipped'] ?? false) {
+                    continue;
+                }
                 $product = Product::whereKey((int) $row['product_id'])
                     ->where('store_hub_id', (int) $validated['hub_id'])
                     ->lockForUpdate()

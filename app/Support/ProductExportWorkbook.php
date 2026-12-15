@@ -9,9 +9,9 @@ class ProductExportWorkbook
         return self::fromRows(self::readRows($csv));
     }
 
-    public static function fromRows(array $rows): string
+    public static function fromRows(array $rows, array $protectedHeaders = [], array $unlockedHeaders = []): string
     {
-        $sheet = self::worksheetXml($rows);
+        $sheet = self::worksheetXml($rows, $protectedHeaders, $unlockedHeaders);
 
         return self::zip(self::packageFiles($sheet));
     }
@@ -51,7 +51,7 @@ class ProductExportWorkbook
         return $rows;
     }
 
-    private static function worksheetXml(array $rows): string
+    private static function worksheetXml(array $rows, array $protectedHeaders = [], array $unlockedHeaders = []): string
     {
         $lastRow = max(1, count($rows));
         $columnCount = max(1, count($rows[0] ?? []));
@@ -59,6 +59,10 @@ class ProductExportWorkbook
         $headers = array_map(fn ($value) => strtolower(trim((string) $value)), $rows[0] ?? []);
         $textColumns = array_keys(array_filter($headers, fn ($value) => in_array($value, ['item id', 'name', 'description', 'barcode', 'brand', 'retail group', 'retail department', 'unit type'], true)));
         $decimalColumns = array_keys(array_filter($headers, fn ($value) => str_ends_with($value, 'price')));
+        $protectedHeaders = array_map(fn ($value) => strtolower(trim((string) $value)), $protectedHeaders);
+        $unlockedHeaders = array_map(fn ($value) => strtolower(trim((string) $value)), $unlockedHeaders);
+        $protectedColumns = array_keys(array_filter($headers, fn ($value) => in_array($value, $protectedHeaders, true)));
+        $unlockedColumns = array_keys(array_filter($headers, fn ($value) => in_array($value, $unlockedHeaders, true)));
         $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
         $xml .= '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
         $xml .= '<dimension ref="A1:'.$lastColumn.$lastRow.'"/><sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><sheetData>';
@@ -68,26 +72,36 @@ class ProductExportWorkbook
             $xml .= '<row r="'.$number.'">';
             foreach (array_slice($row, 0, $columnCount) as $columnIndex => $value) {
                 $reference = self::columnName($columnIndex + 1).$number;
-                $xml .= self::cellXml($reference, $value, $rowIndex === 0, $columnIndex, $textColumns, $decimalColumns);
+                $xml .= self::cellXml($reference, $value, $rowIndex === 0, $columnIndex, $textColumns, $decimalColumns, $protectedColumns, $unlockedColumns);
             }
             $xml .= '</row>';
         }
 
-        $xml .= '</sheetData><pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>';
+        $xml .= '</sheetData>';
+        if ($protectedColumns !== [] || $unlockedColumns !== []) {
+            $xml .= '<sheetProtection sheet="1" objects="1" scenarios="1" formatCells="1" formatColumns="1" formatRows="1" insertColumns="1" insertRows="1" deleteColumns="1" deleteRows="1" sort="1" autoFilter="1" pivotTables="1" selectLockedCells="0" selectUnlockedCells="0"/>';
+        }
+        $xml .= '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>';
 
         return $xml;
     }
 
-    private static function cellXml(string $reference, mixed $value, bool $header, int $columnIndex, array $textColumns, array $decimalColumns): string
+    private static function cellXml(string $reference, mixed $value, bool $header, int $columnIndex, array $textColumns, array $decimalColumns, array $protectedColumns, array $unlockedColumns): string
     {
         $value = (string) $value;
         if ($header || in_array($columnIndex, $textColumns, true) || $value === '' || ! is_numeric($value)) {
             $style = $header ? 1 : (in_array($columnIndex, $textColumns, true) ? 2 : 0);
+            if (! $header && in_array($columnIndex, $unlockedColumns, true)) {
+                $style = 5;
+            }
 
             return '<c r="'.$reference.'" s="'.$style.'" t="inlineStr"><is><t xml:space="preserve">'.self::xml($value).'</t></is></c>';
         }
 
         $style = in_array($columnIndex, $decimalColumns, true) ? 3 : 0;
+        if (in_array($columnIndex, $unlockedColumns, true)) {
+            $style = 5;
+        }
 
         return '<c r="'.$reference.'" s="'.$style.'"><v>'.self::xml($value).'</v></c>';
     }
@@ -120,7 +134,7 @@ class ProductExportWorkbook
             'docProps/app.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>Art Caravan PH</Application><AppVersion>16.0300</AppVersion></Properties>',
             'xl/workbook.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><workbookPr/><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="24000" windowHeight="12000"/></bookViews><sheets><sheet name="Products" sheetId="1" state="visible" r:id="rId1"/></sheets><calcPr calcId="191029"/></workbook>',
             'xl/_rels/workbook.xml.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
-            'xl/styles.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1D4ED8"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0" defaultTableStyle="TableStyleMedium2" defaultPivotStyle="PivotStyleLight16"/></styleSheet>',
+            'xl/styles.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1D4ED8"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" locked="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyProtection="1" locked="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0" defaultTableStyle="TableStyleMedium2" defaultPivotStyle="PivotStyleLight16"/></styleSheet>',
             'xl/worksheets/sheet1.xml' => $sheet,
         ];
     }
