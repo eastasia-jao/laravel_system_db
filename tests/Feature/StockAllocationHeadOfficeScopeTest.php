@@ -243,6 +243,11 @@ class StockAllocationHeadOfficeScopeTest extends TestCase
         $this->assertIsArray($review);
         $this->assertFalse($review['has_errors']);
         $this->assertTrue(collect($review['rows'])->contains(fn ($row) => ($row['skipped'] ?? false) && $row['item_id'] === 'ALLOC-ZERO'));
+        $reviewPage = $this->actingAs($admin)
+            ->get(route('stock-allocation.index', ['hub_id' => $headOffice->id]));
+        $reviewPage->assertOk()
+            ->assertSee('allocationReviewModal', false)
+            ->assertSee('Review Imported Allocations');
 
         $this->actingAs($admin)
             ->post(route('stock-allocation.import.confirm'), ['hub_id' => $headOffice->id])

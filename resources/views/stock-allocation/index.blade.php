@@ -411,9 +411,19 @@
         });
     });
 
-    if (document.getElementById('allocationReviewModal')) {
-        new bootstrap.Modal(document.getElementById('allocationReviewModal')).show();
-    }
+    window.addEventListener('DOMContentLoaded', function () {
+        if (allocationImportLoading) {
+            allocationImportLoading.hidden = true;
+        }
+        clearInterval(allocationImportStageTimer);
+        const reviewModalElement = document.getElementById('allocationReviewModal');
+        if (reviewModalElement && window.bootstrap?.Modal) {
+            bootstrap.Modal.getOrCreateInstance(reviewModalElement, {
+                backdrop: 'static',
+                keyboard: false,
+            }).show();
+        }
+    });
 
     document.querySelectorAll('.channel-input').forEach((input) => {
         input.addEventListener('input', function () {
