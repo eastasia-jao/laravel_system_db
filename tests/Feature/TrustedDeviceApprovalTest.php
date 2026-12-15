@@ -9,6 +9,7 @@ use App\Support\TrustedDeviceAccess;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class TrustedDeviceApprovalTest extends TestCase
@@ -20,6 +21,16 @@ class TrustedDeviceApprovalTest extends TestCase
         parent::setUp();
 
         Cache::flush();
+    }
+
+    public function test_trusted_device_tokens_are_unique_per_account_instead_of_globally(): void
+    {
+        $uniqueIndexes = collect(Schema::getIndexes('trusted_devices'))
+            ->filter(fn (array $index): bool => $index['unique'])
+            ->pluck('columns');
+
+        $this->assertTrue($uniqueIndexes->contains(['requested_by', 'token_hash']));
+        $this->assertFalse($uniqueIndexes->contains(['token_hash']));
     }
 
     public function test_administrator_login_bypasses_device_approval(): void
