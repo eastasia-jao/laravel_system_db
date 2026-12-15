@@ -1177,14 +1177,26 @@ document.addEventListener('DOMContentLoaded', function () {
                 calculateTotals();
                 return;
             }
-            const product = productOptions.find(item =>
-                [
-                    item.label,
-                    item.item_id,
-                    item.barcode,
-                    item.name,
-                ].some(identifier => String(identifier || '').trim().toLowerCase() === value)
+            const exactLabel = productOptions.find(item =>
+                String(item.label || '').trim().toLowerCase() === value
             );
+            const exactItemId = productOptions.find(item =>
+                String(item.item_id || '').trim().toLowerCase() === value
+            );
+            const prefixItemIds = productOptions.filter(item =>
+                String(item.item_id || '').trim().toLowerCase().startsWith(value)
+            );
+            const exactBarcode = productOptions.find(item =>
+                String(item.barcode || '').trim().toLowerCase() === value
+            );
+            const exactName = productOptions.find(item =>
+                String(item.name || '').trim().toLowerCase() === value
+            );
+            const unambiguousItemId = exactItemId
+                && prefixItemIds.length === 1
+                ? exactItemId
+                : null;
+            const product = exactLabel || exactBarcode || exactName || unambiguousItemId || null;
             if (product) {
                 const existingRow = findAlreadySelectedProductRow(row, product.id);
                 if (existingRow) {
