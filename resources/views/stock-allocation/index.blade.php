@@ -239,7 +239,7 @@
             <div class="modal-header">
                 <div>
                     <h5 class="modal-title" id="allocationReviewModalLabel">Review Imported Allocations</h5>
-                    <div class="small text-muted">Confirm before any allocation is changed.</div>
+                    <div class="small text-muted">{{ $allocationImportReview['matched_count'] ?? count($allocationImportReview['rows']) }} item(s) matched · {{ $allocationImportReview['skipped_count'] ?? 0 }} zero-stock item(s) skipped. Confirm before any allocation is changed.</div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>

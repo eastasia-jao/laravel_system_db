@@ -260,6 +260,12 @@ class StockAllocationController extends Controller
                     ->with('stockAllocation')
                     ->first();
             }
+            if (! $product && ctype_digit($itemId)) {
+                $product = Product::where('store_hub_id', $hub->id)
+                    ->whereHas('catalogProduct', fn ($catalog) => $catalog->whereKey((int) $itemId))
+                    ->with('stockAllocation')
+                    ->first();
+            }
             if (! $product) {
                 throw ValidationException::withMessages(['file' => "Row {$line} has unknown Item ID {$itemId}."]);
             }
@@ -314,6 +320,8 @@ class StockAllocationController extends Controller
             'hub_id' => $hub->id,
             'rows' => $rows,
             'has_errors' => collect($rows)->contains(fn ($row) => $row['overstock']),
+            'matched_count' => count($rows),
+            'skipped_count' => collect($rows)->where('skipped', true)->count(),
         ]]);
 
         return redirect()->route('stock-allocation.index', ['hub_id' => $hub->id])
@@ -344,9 +352,12 @@ class StockAllocationController extends Controller
             abort(422, 'There are no staged allocation changes.');
         }
 
-        DB::transaction(function () use ($validated, $rows) {
+        $appliedRows = 0;
+        $skippedRows = 0;
+        DB::transaction(function () use ($validated, $rows, &$appliedRows, &$skippedRows) {
             foreach ($rows as $row) {
                 if ($row['skipped'] ?? false) {
+                    $skippedRows++;
                     continue;
                 }
                 $product = Product::whereKey((int) $row['product_id'])
@@ -365,13 +376,14 @@ class StockAllocationController extends Controller
                     ['product_id' => $product->id],
                     $row['allocations']
                 );
+                $appliedRows++;
             }
         });
 
         session()->forget('allocation_import_review');
 
         return redirect()->route('stock-allocation.index', ['hub_id' => $validated['hub_id']])
-            ->with('success', 'Reviewed stock allocations applied successfully.');
+            ->with('success', "Reviewed stock allocations applied successfully. {$appliedRows} item(s) updated, {$skippedRows} zero-stock item(s) skipped.");
     }
 
     private function normalizeAllocationHeader(string $header): string
