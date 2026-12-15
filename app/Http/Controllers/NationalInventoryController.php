@@ -46,7 +46,7 @@ class NationalInventoryController extends Controller
     {
         $hub = $this->headOffice($request);
         $request->validate([
-            'file' => ['required', 'file', 'mimes:xlsx', 'max:10240'],
+            'file' => ['required', 'file', 'extensions:xlsx', 'max:10240'],
         ]);
         try {
             $worksheetRows = XlsxTable::read($request->file('file')->getRealPath());
@@ -110,23 +110,63 @@ class NationalInventoryController extends Controller
             }
         }
 
+        $reviewRows = [];
+        foreach ($rows as $row) {
+            $product = NationalProduct::where('item_id', $row['item_id'])->first();
+            $catalogProduct = $catalogByItemId[$row['item_id']] ?? null;
+            $displayName = $this->firstValue($row['name'], $catalogProduct?->name, $product?->name, $row['description'], $catalogProduct?->description, $row['item_id']);
+            $reviewRows[] = [
+                'operation' => $product ? 'update' : 'create',
+                'item_id' => $row['item_id'],
+                'name' => $displayName,
+                'description' => $this->firstValue($row['description'], $catalogProduct?->description, $product?->description),
+                'barcode' => $this->firstValue($row['barcode'], $catalogProduct?->barcode, $product?->barcode),
+                'brand' => $this->firstValue($row['brand'], $catalogProduct?->brand, $product?->brand),
+                'unit_type' => $this->firstValue($row['unit_type'], $catalogProduct?->unit_type, $product?->unit_type),
+                'good_items' => $row['stock'] ?? $product?->stock ?? 0,
+                'damaged_items' => $row['damaged_stock'] ?? $product?->damaged_stock ?? 0,
+            ];
+        }
+
+        session(['national_import_review' => [
+            'hub_id' => $hub->id,
+            'rows' => $reviewRows,
+        ]]);
+
+        return redirect()->route('national-inventory.index', ['hub_id' => $hub->id])
+            ->with('success', 'National inventory staged. Review the changes before applying.');
+    }
+
+    public function confirmImport(Request $request)
+    {
+        $hub = $this->headOffice($request);
+        $review = session('national_import_review');
+        abort_unless(is_array($review) && (int) ($review['hub_id'] ?? 0) === (int) $hub->id, 422);
+
+        $rows = $review['rows'] ?? [];
+        if ($rows === []) {
+            abort(422, 'There are no staged National inventory changes.');
+        }
+
         $created = 0;
         $updated = 0;
-        DB::transaction(function () use ($rows, $catalogByItemId, $request, $hub, &$created, &$updated) {
-            $logItems = [];
+        $logItems = [];
+        DB::transaction(function () use ($rows, $hub, $request, &$created, &$updated, &$logItems) {
             foreach ($rows as $row) {
-                $product = NationalProduct::where('item_id', $row['item_id'])->first();
-                $catalogProduct = $catalogByItemId[$row['item_id']] ?? null;
-                $stockBefore = $product?->stock ?? 0;
+                $product = NationalProduct::where('item_id', $row['item_id'])->lockForUpdate()->first();
                 $operation = $product ? 'updated' : 'created';
+                $stockBefore = $product?->stock ?? 0;
                 $product ? $updated++ : $created++;
-                $row['name'] = $this->firstValue($row['name'], $catalogProduct?->name, $product?->name, $row['description'], $catalogProduct?->description, $row['item_id']);
-                $row['description'] = $this->firstValue($row['description'], $catalogProduct?->description, $product?->description);
-                $row['barcode'] = $this->firstValue($row['barcode'], $catalogProduct?->barcode, $product?->barcode);
-                $row['brand'] = $this->firstValue($row['brand'], $catalogProduct?->brand, $product?->brand);
-                $row['unit_type'] = $this->firstValue($row['unit_type'], $catalogProduct?->unit_type, $product?->unit_type);
-                $row['stock'] ??= $product?->stock ?? 0;
-                $product = NationalProduct::updateOrCreate(['item_id' => $row['item_id']], $row);
+                $product = NationalProduct::updateOrCreate(['item_id' => $row['item_id']], [
+                    'name' => $row['name'],
+                    'description' => $row['description'],
+                    'barcode' => $row['barcode'],
+                    'brand' => $row['brand'],
+                    'unit_type' => $row['unit_type'],
+                    'stock' => $row['good_items'],
+                    'damaged_stock' => $row['damaged_items'],
+                    'status' => $product?->status ?? 'active',
+                ]);
                 $logItems[] = [
                     'product_id' => null,
                     'item_id' => $product->item_id,
@@ -149,8 +189,18 @@ class NationalInventoryController extends Controller
             $activityLog->items()->createMany($logItems);
         });
 
+        session()->forget('national_import_review');
+
         return redirect()->route('national-inventory.index', ['hub_id' => $hub->id])
             ->with('success', "National inventory import complete: {$created} new and {$updated} updated item(s).");
+    }
+
+    public function cancelImport(Request $request)
+    {
+        session()->forget('national_import_review');
+        $hub = $this->headOffice($request);
+
+        return redirect()->route('national-inventory.index', ['hub_id' => $hub->id]);
     }
 
     public function export(Request $request)
@@ -210,7 +260,11 @@ class NationalInventoryController extends Controller
             }
         });
 
-        return response(ProductExportWorkbook::fromRows($rows), 200, [
+        return response(ProductExportWorkbook::fromRows(
+            $rows,
+            ['ID', 'Item ID', 'Name', 'Description', 'Barcode', 'Brand', 'Good Items', 'Damaged Items', 'Unit Type'],
+            []
+        ), 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             'Cache-Control' => 'private, no-store',

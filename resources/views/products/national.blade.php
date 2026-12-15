@@ -23,6 +23,11 @@
     <x-page-header class="mb-3" eyebrow="Head Office workspace" title="National Inventory" description="Maintain stock that is separate from store inventory, sales channels, and stock allocation." icon="fa-earth-asia">
         <x-slot:actions>
             <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#nationalImportModal"><i class="fa-solid fa-file-arrow-up me-1"></i> Import Excel</button>
+            <form method="GET" action="{{ route('national-inventory.export') }}" class="d-inline">
+                <input type="hidden" name="hub_id" value="{{ $hub->id }}">
+                <input type="hidden" name="export_all" value="1">
+                <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-file-export me-1"></i> Export Excel</button>
+            </form>
         </x-slot:actions>
     </x-page-header>
 
@@ -178,6 +183,55 @@
     </div>
 </div>
 
+@php($nationalImportReview = session('national_import_review'))
+@if(is_array($nationalImportReview))
+<div class="modal fade" id="nationalImportReviewModal" tabindex="-1" aria-labelledby="nationalImportReviewTitle" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title fw-bold" id="nationalImportReviewTitle">Review National Inventory Import</h5>
+                    <div class="small text-muted">{{ count($nationalImportReview['rows']) }} item(s) staged. Confirm before changes are saved.</div>
+                </div>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead><tr><th>Item ID</th><th>Product</th><th>Barcode</th><th>Brand</th><th>Unit Type</th><th>Good Items</th><th>Damaged Items</th><th>Action</th></tr></thead>
+                        <tbody>
+                        @foreach($nationalImportReview['rows'] as $row)
+                            <tr>
+                                <td>{{ $row['item_id'] }}</td>
+                                <td><div class="fw-semibold">{{ $row['name'] ?: ($row['description'] ?: 'Unnamed Product') }}</div><small class="text-muted">{{ $row['description'] ?: 'No description' }}</small></td>
+                                <td>{{ $row['barcode'] ?: '—' }}</td>
+                                <td>{{ $row['brand'] ?: '—' }}</td>
+                                <td>{{ $row['unit_type'] ?: '—' }}</td>
+                                <td>{{ number_format($row['good_items']) }}</td>
+                                <td>{{ number_format($row['damaged_items']) }}</td>
+                                <td><span class="badge {{ $row['operation'] === 'create' ? 'text-bg-primary' : 'text-bg-success' }}">{{ ucfirst($row['operation']) }}</span></td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <form method="POST" action="{{ route('national-inventory.import.cancel') }}">
+                    @csrf
+                    <input type="hidden" name="hub_id" value="{{ $hub->id }}">
+                    <button type="submit" class="btn btn-outline-secondary">Cancel Import</button>
+                </form>
+                <form id="nationalImportConfirmForm" method="POST" action="{{ route('national-inventory.import.confirm') }}">
+                    @csrf
+                    <input type="hidden" name="hub_id" value="{{ $hub->id }}">
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check me-1"></i> Apply National Inventory</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+
 <div class="national-import-progress" id="nationalImportProgress" role="status" aria-live="polite" aria-modal="true" hidden>
     <div class="national-import-progress-card">
         <div class="national-import-orbit" aria-hidden="true"></div>
@@ -233,6 +287,14 @@
             window.bootstrap.Modal.getOrCreateInstance(successModal).show();
         }
 
+        const nationalReviewModal = document.getElementById('nationalImportReviewModal');
+        if (nationalReviewModal && window.bootstrap?.Modal) {
+            window.bootstrap.Modal.getOrCreateInstance(nationalReviewModal, {
+                backdrop: 'static',
+                keyboard: false,
+            }).show();
+        }
+
         const importForm = document.getElementById('nationalImportForm');
         const importProgress = document.getElementById('nationalImportProgress');
         const importStatus = document.getElementById('nationalImportStatus');
@@ -248,6 +310,11 @@
                 importStatus.textContent = messages[messageIndex];
             }, 1400);
             window.addEventListener('pagehide', () => window.clearInterval(statusTimer), {once: true});
+        });
+
+        document.getElementById('nationalImportConfirmForm')?.addEventListener('submit', () => {
+            if (importProgress) importProgress.hidden = false;
+            if (importStatus) importStatus.textContent = 'Applying reviewed National inventory changes...';
         });
     })();
 </script>

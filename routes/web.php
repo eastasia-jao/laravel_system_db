@@ -248,6 +248,8 @@ Route::middleware(['auth', 'trusted-device', 'idle-timeout', 'password.changed']
         Route::patch('/event-inventory/{eventPullout}/close', [EventInventoryController::class, 'close'])->name('event-inventory.close');
         Route::get('/products/national', [NationalInventoryController::class, 'index'])->name('national-inventory.index');
         Route::post('/products/national/import', [NationalInventoryController::class, 'import'])->name('national-inventory.import');
+        Route::post('/products/national/import/confirm', [NationalInventoryController::class, 'confirmImport'])->name('national-inventory.import.confirm');
+        Route::post('/products/national/import/cancel', [NationalInventoryController::class, 'cancelImport'])->name('national-inventory.import.cancel');
         Route::get('/products/national/export', [NationalInventoryController::class, 'export'])->name('national-inventory.export');
         Route::put('/products/national/{nationalProduct}', [NationalInventoryController::class, 'update'])->name('national-inventory.update');
         Route::patch('/products/national/{nationalProduct}/toggle', [NationalInventoryController::class, 'toggleStatus'])->name('national-inventory.toggle');

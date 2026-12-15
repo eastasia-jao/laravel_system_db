@@ -72,8 +72,14 @@ class NationalInventoryTest extends TestCase
                 'file' => UploadedFile::fake()->createWithContent('national.xlsx', ProductExportWorkbook::fromCsv($csv)),
             ])
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('success', 'National inventory import complete: 2 new and 0 updated item(s).')
+            ->assertSessionHas('success', 'National inventory staged. Review the changes before applying.')
             ->assertRedirect(route('national-inventory.index', ['hub_id' => $headOffice->id]));
+
+        $this->assertDatabaseCount('national_products', 0);
+        $this->actingAs($admin)
+            ->post(route('national-inventory.import.confirm'), ['hub_id' => $headOffice->id])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success');
 
         $this->assertDatabaseCount('national_products', 2);
         $this->assertDatabaseCount('products', 0);
@@ -156,7 +162,12 @@ class NationalInventoryTest extends TestCase
                 'file' => UploadedFile::fake()->createWithContent('national.xlsx', ProductExportWorkbook::fromRows($rows)),
             ])
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('success', 'National inventory import complete: 2 new and 0 updated item(s).');
+            ->assertSessionHas('success', 'National inventory staged. Review the changes before applying.');
+
+        $this->assertDatabaseCount('national_products', 0);
+        $this->actingAs($inventoryStaff)
+            ->post(route('national-inventory.import.confirm'), ['hub_id' => $headOffice->id])
+            ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('national_products', [
             'item_id' => '1',
