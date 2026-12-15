@@ -281,6 +281,18 @@ Route::middleware(['auth', 'trusted-device', 'idle-timeout', 'password.changed']
     Route::post('/stock-allocation', [StockAllocationController::class, 'update'])
         ->middleware('can:manage-stock-allocation')
         ->name('stock-allocation.update');
+    Route::post('/stock-allocation/export', [StockAllocationController::class, 'export'])
+        ->middleware('can:manage-stock-allocation')
+        ->name('stock-allocation.export');
+    Route::post('/stock-allocation/import', [StockAllocationController::class, 'import'])
+        ->middleware('can:manage-stock-allocation')
+        ->name('stock-allocation.import');
+    Route::post('/stock-allocation/import/confirm', [StockAllocationController::class, 'confirmImport'])
+        ->middleware('can:manage-stock-allocation')
+        ->name('stock-allocation.import.confirm');
+    Route::post('/stock-allocation/import/cancel', [StockAllocationController::class, 'cancelImport'])
+        ->middleware('can:manage-stock-allocation')
+        ->name('stock-allocation.import.cancel');
 
     Route::get('/inventory-transactions/sponsor-workshop/create', [InventoryTransactionController::class, 'create'])
         ->middleware(['can:view-inventory', 'can:view-sponsor-workshop'])

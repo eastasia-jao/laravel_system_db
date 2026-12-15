@@ -38,6 +38,14 @@
                 @if($returnToQueue && $returnHubId)
                     <a href="{{ route('hub.sales.pending', ['hubId' => $returnHubId]) }}" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-2"></i>Back to verification queue</a>
                 @endif
+                <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#allocationImportModal"><i class="fa-solid fa-file-excel me-2"></i>Import Excel</button>
+                <form id="allocation-export-form" method="POST" action="{{ route('stock-allocation.export') }}" class="d-inline">
+                    @csrf
+                    <input type="hidden" name="hub_id" value="{{ $hub->id }}">
+                    @if(request('search'))<input type="hidden" name="search" value="{{ request('search') }}">@endif
+                    <div id="allocation-selected-export-ids"></div>
+                    <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-file-export me-2"></i>Export Excel</button>
+                </form>
                 <button form="allocation-form" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-2"></i>Save Allocations</button>
             </x-slot:actions>
         @endif
@@ -110,6 +118,7 @@
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0 allocation-table">
                     <colgroup>
+                        <col style="width:44px">
                         <col class="product-column">
                         <col class="physical-column">
                         <col class="channel-column">
@@ -124,6 +133,7 @@
                     </colgroup>
                     <thead class="small text-uppercase">
                         <tr>
+                            <th class="text-center"><input type="checkbox" id="allocation-select-all" class="form-check-input" aria-label="Select all shown items"></th>
                             <th>Product</th>
                             <th>Total Physical Stocks</th>
                             <th>Online</th>
@@ -139,6 +149,9 @@
                     <tbody>
                     @forelse($products as $product)
                         <tr>
+                            <td class="text-center">
+                                <input type="checkbox" class="form-check-input allocation-row-checkbox" name="allocation_selected_ids[]" value="{{ $product->id }}" aria-label="Select {{ $product->name }}">
+                            </td>
                             <td class="product-cell">
                                 <div class="fw-semibold">{{ $product->name }}</div>
                                 <small class="text-muted">{{ $product->item_id }}{{ $product->barcode ? ' · '.$product->barcode : '' }}</small>
@@ -174,7 +187,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="9" class="text-center text-muted py-5">No products found.</td></tr>
+                        <tr><td colspan="11" class="text-center text-muted py-5">No products found.</td></tr>
                     @endforelse
                     </tbody>
                 </table>
@@ -183,7 +196,129 @@
         </div>
     </form>
 </div>
+
+<div class="modal fade" id="allocationImportModal" tabindex="-1" aria-labelledby="allocationImportModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="POST" action="{{ route('stock-allocation.import') }}" enctype="multipart/form-data">
+                @csrf
+                <input type="hidden" name="hub_id" value="{{ $hub?->id }}">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="allocationImportModalLabel">Import Stock Allocations</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted mb-3">Upload an exported allocation worksheet or an Excel file with matching <strong>ITEM ID</strong> values.</p>
+                    <label class="form-label fw-bold" for="allocationImportFile">Excel Worksheet</label>
+                    <input id="allocationImportFile" type="file" name="file" class="form-control" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+                    <div class="form-text">Required columns: ITEM ID, Total Physical Stocks, Online, Wholesale, Shopee, Lazada, Tiktok, Online Store.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-upload me-1"></i>Upload for Review</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@if(is_array($allocationImportReview))
+<div class="modal fade" id="allocationReviewModal" tabindex="-1" aria-labelledby="allocationReviewModalLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="allocationReviewModalLabel">Review Imported Allocations</h5>
+                    <div class="small text-muted">Confirm before any allocation is changed.</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>ITEM ID</th><th>Product</th><th>Worksheet Stock</th><th>Current Stock</th>
+                                <th>Online</th><th>Wholesale</th><th>Shopee</th><th>Lazada</th><th>Tiktok</th><th>Online Store</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach($allocationImportReview['rows'] as $row)
+                            @php($total = array_sum($row['allocations']))
+                            <tr>
+                                <td>{{ $row['item_id'] }}</td>
+                                <td>{{ $row['name'] }}</td>
+                                <td>{{ $row['worksheet_physical_stock'] }}</td>
+                                <td>{{ $row['physical_stock'] }}</td>
+                                @foreach(['online','wholesale','shopee','lazada','tiktok','online_store'] as $channel)
+                                    <td>{{ $row['allocations'][$channel] }}</td>
+                                @endforeach
+                                <td>
+                                    @if($row['overstock'])
+                                        <span class="badge text-bg-danger">Exceeds stock by {{ $total - $row['physical_stock'] }}</span>
+                                    @elseif($row['physical_stock_changed'])
+                                        <span class="badge text-bg-warning">Physical stock changed</span>
+                                    @else
+                                        <span class="badge text-bg-success">Ready</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <form method="POST" action="{{ route('stock-allocation.import.cancel') }}">
+                    @csrf
+                    <input type="hidden" name="hub_id" value="{{ $allocationImportReview['hub_id'] }}">
+                    @if(request('search'))<input type="hidden" name="search" value="{{ request('search') }}">@endif
+                    <button type="submit" class="btn btn-outline-secondary">Cancel Import</button>
+                </form>
+                <form method="POST" action="{{ route('stock-allocation.import.confirm') }}">
+                    @csrf
+                    <input type="hidden" name="hub_id" value="{{ $allocationImportReview['hub_id'] }}">
+                    <button type="submit" class="btn btn-primary" @disabled($allocationImportReview['has_errors'])><i class="fa-solid fa-check me-1"></i>Apply Allocations</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+
 <script>
+    const allocationSelectAll = document.getElementById('allocation-select-all');
+    const allocationRowCheckboxes = [...document.querySelectorAll('.allocation-row-checkbox')];
+    allocationSelectAll?.addEventListener('change', function () {
+        allocationRowCheckboxes.forEach((checkbox) => { checkbox.checked = allocationSelectAll.checked; });
+        syncAllocationExportIds();
+    });
+    allocationRowCheckboxes.forEach((checkbox) => checkbox.addEventListener('change', () => {
+        allocationSelectAll.checked = allocationRowCheckboxes.length > 0
+            && allocationRowCheckboxes.every((item) => item.checked);
+        allocationSelectAll.indeterminate = !allocationSelectAll.checked
+            && allocationRowCheckboxes.some((item) => item.checked);
+        syncAllocationExportIds();
+    }));
+    function syncAllocationExportIds() {
+        const container = document.getElementById('allocation-selected-export-ids');
+        if (!container) return;
+        container.replaceChildren();
+        allocationRowCheckboxes.filter((checkbox) => checkbox.checked).forEach((checkbox) => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'selected_ids[]';
+            input.value = checkbox.value;
+            container.appendChild(input);
+        });
+    }
+    syncAllocationExportIds();
+
+    if (document.getElementById('allocationReviewModal')) {
+        new bootstrap.Modal(document.getElementById('allocationReviewModal')).show();
+    }
+
     document.querySelectorAll('.channel-input').forEach((input) => {
         input.addEventListener('input', function () {
             const digitsOnly = this.value.replace(/[^\d]/g, '');

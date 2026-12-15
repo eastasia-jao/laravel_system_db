@@ -7,7 +7,11 @@ use App\Models\ProductStockAllocation;
 use App\Models\SalesTransaction;
 use App\Models\StoreHub;
 use App\Models\User;
+use App\Support\ProductExportWorkbook;
+use App\Support\CsvIdentifier;
+use App\Support\XlsxTable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class StockAllocationHeadOfficeScopeTest extends TestCase
@@ -155,6 +159,67 @@ class StockAllocationHeadOfficeScopeTest extends TestCase
                 ],
             ])
             ->assertForbidden();
+    }
+
+    public function test_stock_allocations_export_and_import_support_review(): void
+    {
+        $headOffice = StoreHub::create(['name' => 'Head Office', 'code' => 'HO-XLSX', 'status' => 'active', 'is_head_office' => true]);
+        $product = Product::create([
+            'store_hub_id' => $headOffice->id,
+            'item_id' => 'ALLOC-001',
+            'name' => 'Allocation Worksheet Item',
+            'stock' => 20,
+            'status' => 'active',
+        ]);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $index = $this->actingAs($admin)->get(route('stock-allocation.index', ['hub_id' => $headOffice->id]));
+        $index->assertOk()
+            ->assertSee('allocation-select-all', false)
+            ->assertSee('Import Excel')
+            ->assertSee('Export Excel');
+
+        $export = $this->actingAs($admin)->post(route('stock-allocation.export'), [
+            'hub_id' => $headOffice->id,
+            'selected_ids' => [$product->id],
+        ]);
+        $export->assertOk();
+        $exportPath = tempnam(sys_get_temp_dir(), 'allocation-export') ?: '/tmp/allocation-export.xlsx';
+        file_put_contents($exportPath, $export->getContent());
+        $exportRows = XlsxTable::read($exportPath);
+        $this->assertSame('ITEM ID', $exportRows[0][0]);
+        @unlink($exportPath);
+
+        $workbook = ProductExportWorkbook::fromRows([
+            ['ITEM ID', 'Product Name', 'Total Physical Stocks', 'Online', 'Wholesale', 'Shopee', 'Lazada', 'Tiktok', 'Online Store'],
+            [CsvIdentifier::write($product->item_id, 'Item ID'), 'Allocation Worksheet Item', 20, 5, 3, 2, 2, 2, 3],
+        ]);
+        $path = tempnam(sys_get_temp_dir(), 'allocation') ?: '/tmp/allocation.xlsx';
+        file_put_contents($path, $workbook);
+        $file = new UploadedFile($path, 'allocations.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+
+        $import = $this->actingAs($admin)
+            ->post(route('stock-allocation.import'), [
+                'hub_id' => $headOffice->id,
+                'file' => $file,
+            ]);
+        $import->assertSessionHasNoErrors();
+        $import->assertRedirect(route('stock-allocation.index', ['hub_id' => $headOffice->id]));
+
+        $review = session('allocation_import_review');
+        $this->assertIsArray($review);
+        $this->assertFalse($review['has_errors']);
+
+        $this->actingAs($admin)
+            ->post(route('stock-allocation.import.confirm'), ['hub_id' => $headOffice->id])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success');
+
+        $allocation = ProductStockAllocation::where('product_id', $product->id)->firstOrFail();
+        $this->assertSame(5, (int) $allocation->online);
+        $this->assertSame(3, (int) $allocation->online_store);
+
+        @unlink($path);
     }
 
     public function test_head_office_can_filter_stock_allocations_to_items_sold_in_a_date_range(): void
