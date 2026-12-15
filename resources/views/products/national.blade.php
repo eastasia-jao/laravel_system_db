@@ -26,7 +26,7 @@
             <form method="GET" action="{{ route('national-inventory.export') }}" class="d-inline">
                 <input type="hidden" name="hub_id" value="{{ $hub->id }}">
                 <input type="hidden" name="export_all" value="1">
-                <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-file-export me-1"></i> Export Excel</button>
+                <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-file-export me-1"></i> Export All</button>
             </form>
         </x-slot:actions>
     </x-page-header>
@@ -84,6 +84,7 @@
             </div>
             <div class="d-flex flex-wrap gap-2">
                 <button type="button" class="btn btn-outline-secondary" id="nationalSelectionToggle"><i class="fa-solid fa-square-check me-1" id="nationalSelectionIcon"></i><span id="nationalSelectionLabel">Select Rows Mode</span></button>
+                <button type="submit" class="btn btn-outline-primary" name="export_all" value="1"><i class="fa-solid fa-file-export me-1"></i> Export All</button>
                 <button type="submit" class="btn btn-outline-primary d-none" id="nationalExportSelected" name="export_all" value="0" disabled><i class="fa-solid fa-file-export me-1"></i> Export Selected</button>
             </div>
         </div>
