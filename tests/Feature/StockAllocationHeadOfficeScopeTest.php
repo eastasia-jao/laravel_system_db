@@ -224,7 +224,7 @@ class StockAllocationHeadOfficeScopeTest extends TestCase
 
         $workbook = ProductExportWorkbook::fromRows([
             ['ITEM ID', 'Product Name', 'Total Physical Stocks', 'Online', 'Wholesale', 'Shopee', 'Lazada', 'Tiktok', 'Online Store'],
-            [CsvIdentifier::write($product->item_id, 'Item ID'), 'Allocation Worksheet Item', 20, 5, 3, 2, 2, 2, 3],
+            [CsvIdentifier::write($product->item_id, 'Item ID'), 'Allocation Worksheet Item', 19, 5, 3, 2, 2, 2, 3],
             [CsvIdentifier::write($zeroProduct->item_id, 'Item ID'), 'Zero Stock Worksheet Item', 0, 9, 9, 9, 9, 9, 9],
         ]);
         $path = tempnam(sys_get_temp_dir(), 'allocation') ?: '/tmp/allocation.xlsx';

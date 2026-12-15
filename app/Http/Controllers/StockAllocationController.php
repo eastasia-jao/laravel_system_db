@@ -313,7 +313,7 @@ class StockAllocationController extends Controller
         session(['allocation_import_review' => [
             'hub_id' => $hub->id,
             'rows' => $rows,
-            'has_errors' => collect($rows)->contains(fn ($row) => $row['overstock'] || $row['physical_stock_changed']),
+            'has_errors' => collect($rows)->contains(fn ($row) => $row['overstock']),
         ]]);
 
         return redirect()->route('stock-allocation.index', ['hub_id' => $hub->id])
