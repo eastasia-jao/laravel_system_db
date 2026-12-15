@@ -13,7 +13,7 @@
         <p class="small text-secondary">Administrator accounts bypass device approval. For non-administrator staff, a secure random device token is stored in the approved browser and the server stores only a one-way hash of that token. Clearing browser data, using private browsing, or switching browsers may require a new approval.</p>
 
         <h6 class="fw-bold">Access and retention</h6>
-        <p class="small text-secondary">Authorized administrators may review device requests and revoke device access. Security and activity records are retained according to the company’s operational, audit, and legal requirements. Staff should report unfamiliar login or device activity immediately.</p>
+        <p class="small text-secondary">Authorized administrators may review device requests and revoke device access. Staff activity logs are restricted by role and are not available to inventory staff. Security and activity records are retained according to the company’s operational, audit, and legal requirements. Staff should report unfamiliar login or device activity immediately.</p>
 
         <div class="text-center mt-4"><a href="{{ route('login') }}" class="btn btn-primary">Return to sign in</a></div>
     </div>

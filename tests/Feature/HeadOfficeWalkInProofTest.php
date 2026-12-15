@@ -202,7 +202,10 @@ class HeadOfficeWalkInProofTest extends TestCase
         ])->assertSessionHasErrors('quotation_proofs');
 
         $this->post(route('sales.storeMultiChannelSale'), $payload + [
-            'quotation_proofs' => [UploadedFile::fake()->createWithContent('quote.pdf', "%PDF-1.4\nQuotation\n%%EOF")],
+            'quotation_proofs' => [UploadedFile::fake()->createWithContent(
+                'quote.png',
+                base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')
+            )],
             'walkin_payment_proofs' => [UploadedFile::fake()->createWithContent('payment.pdf', "%PDF-1.4\nPayment\n%%EOF")],
         ])->assertSessionHasNoErrors()->assertSessionHas('success');
 
@@ -214,6 +217,13 @@ class HeadOfficeWalkInProofTest extends TestCase
         $this->assertCount(1, $pending->walkin_payment_proofs);
         Storage::disk('sales-attachments')->assertExists($pending->quotation_proofs[0]);
         Storage::disk('sales-attachments')->assertExists($pending->walkin_payment_proofs[0]);
+        $this->get(route('sales.pending'))
+            ->assertOk()
+            ->assertSee('quotation-proof-panel', false)
+            ->assertSee('data-attachment-type="image"', false)
+            ->assertSee('Quotation proof 1 thumbnail')
+            ->assertSee('Select to enlarge')
+            ->assertDontSee('Open attachment 1');
         $this->get(route('sales.pending-attachment', [
             'id' => $pending->id, 'type' => 'quotation-proof', 'index' => 0,
         ]))->assertOk();

@@ -169,7 +169,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Gate::define('view-staff-logs', function ($user) {
-            return in_array($user->role, ['admin', 'inventory_staff', 'sales_associate'], true);
+            return in_array($user->role, ['admin', 'sales_associate'], true);
         });
 
         Gate::define('view-transaction-logs', function ($user) {

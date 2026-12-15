@@ -41,6 +41,11 @@
     .review-items-modal .order-slip-magnifier { position: absolute; right: .5rem; bottom: .5rem; display: grid; width: 2rem; height: 2rem; place-items: center; border-radius: 50%; color: #fff; background: rgba(15, 23, 42, .78); }
     .review-items-modal .order-slip-pdf-placeholder { display: grid; width: 100%; height: 100%; place-items: center; color: #dc3545; font-size: 2.5rem; }
     .review-items-modal .order-slip-action { min-width: 0; }
+    .review-items-modal .quotation-proof-panel { border: 1px solid #dbe4ee; border-radius: 12px; background: #fff; padding: 1rem; }
+    .review-items-modal .quotation-proof-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .8rem; margin-top: .85rem; }
+    .review-items-modal .quotation-proof-card { display: flex; align-items: center; gap: .85rem; min-width: 0; padding: .7rem; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+    .review-items-modal .quotation-proof-card .order-slip-preview { width: 150px; height: 105px; flex-basis: 150px; }
+    .review-items-modal .quotation-proof-copy { min-width: 0; }
     .pending-attachment-viewer { position: relative; width: fit-content; max-width: calc(100vw - 2rem); max-height: calc(100vh - 2rem); padding: 1rem; border: 0; border-radius: 12px; background: #fff; box-shadow: 0 24px 70px rgba(0, 0, 0, .4); }
     .pending-attachment-viewer::backdrop { background: rgba(15, 23, 42, .88); }
     .pending-attachment-viewer img[hidden],
@@ -74,6 +79,9 @@
         .review-items-modal .order-slip-panel, .review-items-modal .order-summary-panel { padding: .8rem; }
         .review-items-modal .order-slip-content { align-items: flex-start; }
         .review-items-modal .order-slip-preview { width: min(38vw, 160px); height: 112px; flex-basis: min(38vw, 160px); }
+        .review-items-modal .quotation-proof-grid { grid-template-columns: 1fr; }
+        .review-items-modal .quotation-proof-card { align-items: flex-start; }
+        .review-items-modal .quotation-proof-card .order-slip-preview { width: min(38vw, 150px); height: 105px; flex-basis: min(38vw, 150px); }
         .pending-attachment-viewer iframe { width: calc(100vw - 4rem); }
     }
 </style>
@@ -343,15 +351,42 @@
                     </div>
                     <div class="modal-body">
                         @if($sale->quotation_proofs)
-                            <div class="border rounded p-3 mb-3">
-                                <div class="fw-semibold">Proof of quotation</div>
-                                @foreach($sale->quotation_proofs as $proofIndex => $attachment)
-                                    <a class="d-inline-block me-2 mb-2" href="{{ route('sales.pending-attachment', [
-                                        'id' => $sale->id,
-                                        'type' => 'quotation-proof',
-                                        'index' => $proofIndex,
-                                    ]) }}" target="_blank" rel="noopener">Open attachment {{ $proofIndex + 1 }}</a>
-                                @endforeach
+                            <div class="quotation-proof-panel mb-3">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                    <div>
+                                        <div class="fw-semibold"><i class="fa-solid fa-file-image me-2 text-primary"></i>Proof of quotation</div>
+                                        <div class="small text-muted">Select an attachment to preview it without leaving this page.</div>
+                                    </div>
+                                    <span class="badge rounded-pill text-bg-light border">{{ count($sale->quotation_proofs) }} {{ count($sale->quotation_proofs) === 1 ? 'file' : 'files' }}</span>
+                                </div>
+                                <div class="quotation-proof-grid">
+                                    @foreach($sale->quotation_proofs as $proofIndex => $attachment)
+                                        @php
+                                            $proofUrl = route('sales.pending-attachment', [
+                                                'id' => $sale->id,
+                                                'type' => 'quotation-proof',
+                                                'index' => $proofIndex,
+                                            ]);
+                                            $proofIsPdf = strtolower(pathinfo((string) $attachment, PATHINFO_EXTENSION)) === 'pdf';
+                                            $proofNumber = $proofIndex + 1;
+                                        @endphp
+                                        <div class="quotation-proof-card">
+                                            <button type="button" class="order-slip-preview" data-order-attachment-preview data-attachment-type="{{ $proofIsPdf ? 'pdf' : 'image' }}" data-attachment-url="{{ $proofUrl }}" data-attachment-title="Quotation proof {{ $proofNumber }} for {{ $sale->invoice_number ?: 'Order #'.$sale->id }}" aria-label="Preview quotation proof {{ $proofNumber }}">
+                                                @if($proofIsPdf)
+                                                    <span class="order-slip-pdf-placeholder"><i class="fa-solid fa-file-pdf"></i></span>
+                                                @else
+                                                    <img src="{{ $proofUrl }}" class="order-slip-image" alt="Quotation proof {{ $proofNumber }} thumbnail" loading="lazy">
+                                                @endif
+                                                <span class="order-slip-magnifier" aria-hidden="true"><i class="fa-solid fa-magnifying-glass-plus"></i></span>
+                                            </button>
+                                            <div class="quotation-proof-copy">
+                                                <div class="fw-semibold">Attachment {{ $proofNumber }}</div>
+                                                <div class="small text-muted">{{ $proofIsPdf ? 'PDF document' : 'Image preview' }}</div>
+                                                <div class="small text-primary">Select to enlarge</div>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
                             </div>
                         @endif
                         @php
@@ -600,12 +635,12 @@
     @endforeach
 @endif
 
-<dialog class="pending-attachment-viewer" id="pendingAttachmentViewer" aria-label="Order attachment preview">
+<dialog class="pending-attachment-viewer" id="pendingAttachmentViewer" aria-label="Attachment preview">
     <button type="button" class="pending-attachment-viewer-close" aria-label="Close attachment preview">
         <i class="fa-solid fa-xmark"></i>
     </button>
     <img alt="" hidden>
-    <iframe title="Order attachment preview" hidden></iframe>
+    <iframe title="Attachment preview" hidden></iframe>
 </dialog>
 
 <!-- Custom Confirmation Modal matching JS reference IDs -->

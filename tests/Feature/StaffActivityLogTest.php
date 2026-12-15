@@ -19,8 +19,9 @@ class StaffActivityLogTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_inventory_staff_can_view_logs_but_sales_marketing_staff_cannot(): void
+    public function test_admin_can_view_logs_but_inventory_and_sales_marketing_staff_cannot(): void
     {
+        $admin = User::factory()->create(['role' => 'admin']);
         $inventoryStaff = User::factory()->create(['role' => 'inventory_staff']);
         $salesStaff = User::factory()->create(['role' => 'sales_marketing_staff']);
         $hub = StoreHub::create(['name' => 'Transfer Branch', 'code' => 'TRANSFER', 'status' => 'active']);
@@ -33,19 +34,21 @@ class StaffActivityLogTest extends TestCase
             'details' => ['reference' => 'TRF-TEST', 'status' => 'approved'],
         ]);
 
-        $this->actingAs($inventoryStaff)
+        $this->actingAs($admin)
             ->get(route('staff-logs.index'))
             ->assertOk()
             ->assertSee('Staff Activity Logs')
-            ->assertSee('catalog assignments')
-            ->assertSee('Catalog Assignment')
             ->assertSee('Branch Transfer')
             ->assertSee('max-height: 220px', false)
             ->assertSee('js-staff-log-scroll-select', false)
             ->assertSee('<option value="'.$sender->id.'"', false)
             ->assertDontSee('<option value="'.$salesStaff->id.'"', false)
-            ->assertViewHas('staff', fn ($staff) => $staff->modelKeys() === [$sender->id])
-            ->assertDontSee('>Activity</span>', false);
+            ->assertViewHas('staff', fn ($staff) => $staff->modelKeys() === [$sender->id]);
+
+        $this->assertFalse($inventoryStaff->can('view-staff-logs'));
+        $this->actingAs($inventoryStaff)
+            ->get(route('staff-logs.index'))
+            ->assertForbidden();
 
         $this->actingAs($salesStaff)
             ->get(route('staff-logs.index'))
@@ -105,9 +108,7 @@ class StaffActivityLogTest extends TestCase
 
         $this->actingAs($inventoryStaff)
             ->get(route('staff-logs.index'))
-            ->assertOk()
-            ->assertDontSee('AC-NEW-01')
-            ->assertDontSee('Staff Account Created');
+            ->assertForbidden();
 
         $this->get(route('staff-logs.show', $log))->assertForbidden();
     }
@@ -154,7 +155,8 @@ class StaffActivityLogTest extends TestCase
             'stock_after' => 8,
         ]);
 
-        $this->actingAs($staff)
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)
             ->get(route('staff-logs.show', $importLog))
             ->assertOk()
             ->assertSee('SKU-001')

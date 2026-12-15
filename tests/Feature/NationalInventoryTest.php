@@ -309,14 +309,10 @@ class NationalInventoryTest extends TestCase
         ]);
         $this->actingAs($inventoryStaff)
             ->get(route('staff-logs.index'))
-            ->assertOk()
-            ->assertDontSee('Legacy National product update that should stay hidden.')
-            ->assertDontSee('National Product Update')
-            ->assertDontSee('National Status Change')
-            ->assertDontSee('National Product Delete');
+            ->assertForbidden();
         $this->actingAs($inventoryStaff)
             ->get(route('staff-logs.show', $legacyMutationLog))
-            ->assertNotFound();
+            ->assertForbidden();
 
         $this->actingAs($admin)
             ->get(route('national-inventory.index', ['hub_id' => $headOffice->id]))

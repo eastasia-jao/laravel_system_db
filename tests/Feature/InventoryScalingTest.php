@@ -358,7 +358,10 @@ class InventoryScalingTest extends TestCase
         $this->assertSame($staff->id, $log->user_id);
         $this->assertSame(120, $log->details['created_count']);
         $this->assertSame(121, $log->items()->count());
-        $this->get(route('staff-logs.index', ['action' => 'catalog_assignment']))->assertOk()->assertSee('Catalog Assignment');
+        $this->actingAs(User::factory()->create(['role' => 'admin']))
+            ->get(route('staff-logs.index', ['action' => 'catalog_assignment']))
+            ->assertOk()
+            ->assertSee('Catalog Assignment');
         (new AssignCatalogToBranch($branch->id, $staff->id, $office->id))->handle();
         $this->assertDatabaseCount('products', 121);
     }
