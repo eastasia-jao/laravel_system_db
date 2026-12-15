@@ -160,10 +160,10 @@
                     @forelse($products as $product)
                         <tr>
                             <td class="text-center">
-                                <input type="checkbox" class="form-check-input allocation-row-checkbox" name="allocation_selected_ids[]" value="{{ $product->id }}" aria-label="Select {{ $product->name }}">
+                                <input type="checkbox" class="form-check-input allocation-row-checkbox" name="allocation_selected_ids[]" value="{{ $product->id }}" aria-label="Select {{ $product->name ?: $product->description ?: 'Unnamed Product' }}">
                             </td>
                             <td class="product-cell">
-                                <div class="fw-semibold">{{ $product->name }}</div>
+                                <div class="fw-semibold">{{ $product->name ?: $product->description ?: 'Unnamed Product' }}</div>
                                 <small class="text-muted">{{ $product->item_id }}{{ $product->barcode ? ' · '.$product->barcode : '' }}</small>
                             </td>
                             <td class="physical-cell fw-semibold" data-allocatable-stock="{{ $product->starting_inventory }}">
@@ -241,7 +241,6 @@
                     <h5 class="modal-title" id="allocationReviewModalLabel">Review Imported Allocations</h5>
                     <div class="small text-muted">{{ $allocationImportReview['matched_count'] ?? count($allocationImportReview['rows']) }} item(s) matched · {{ $allocationImportReview['skipped_count'] ?? 0 }} zero-stock item(s) skipped. Confirm before any allocation is changed.</div>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <div class="table-responsive">

@@ -275,7 +275,7 @@ class StockAllocationController extends Controller
                 $rows[] = [
                     'product_id' => $product->id,
                     'item_id' => $itemId,
-                    'name' => $product->name,
+                    'name' => $product->name ?: $product->description ?: 'Unnamed Product',
                     'physical_stock' => 0,
                     'worksheet_physical_stock' => $physicalStock,
                     'physical_stock_changed' => false,
@@ -302,7 +302,7 @@ class StockAllocationController extends Controller
             $rows[] = [
                 'product_id' => $product->id,
                 'item_id' => $itemId,
-                'name' => $product->name,
+                'name' => $product->name ?: $product->description ?: 'Unnamed Product',
                 'physical_stock' => (int) $product->stock,
                 'worksheet_physical_stock' => $physicalStock,
                 'physical_stock_changed' => $physicalStock !== (int) $product->stock,
