@@ -417,14 +417,18 @@ class FullyBookedOrderTest extends TestCase
             'item_id' => 'CAD-001',
             'name' => 'Cadmium Red',
             'barcode' => '123456789',
-            'stock' => 15,
+            'stock' => 40,
+            'damaged_stock' => 6,
             'status' => 'active',
         ]);
         ProductStockAllocation::create([
             'product_id' => $matchingProduct->id,
-            'online' => 8,
-            'wholesale' => 2,
-            'shopee' => 1,
+            'online' => 11,
+            'online_store' => 1,
+            'wholesale' => 9,
+            'shopee' => 7,
+            'lazada' => 5,
+            'tiktok' => 3,
         ]);
         Product::create([
             'store_hub_id' => $hub->id,
@@ -447,7 +451,7 @@ class FullyBookedOrderTest extends TestCase
             ->assertJsonPath('0.id', $matchingProduct->id)
             ->assertJsonPath('0.name', 'Cadmium Red')
             ->assertJsonPath('0.barcode', '123456789')
-            ->assertJsonPath('0.stock', 15)
+            ->assertJsonPath('0.stock', 40)
             ->assertJsonPath('0.channel_available_stock', 4);
     }
 

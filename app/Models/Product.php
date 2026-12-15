@@ -201,7 +201,7 @@ class Product extends Model
     public function unallocatedStock(): int
     {
         $allocation = $this->stockAllocation;
-        $allocated = collect(['online', 'wholesale', 'shopee', 'lazada', 'tiktok'])
+        $allocated = collect(['online', 'online_store', 'wholesale', 'shopee', 'lazada', 'tiktok'])
             ->sum(fn ($channel) => (int) ($allocation?->{$channel} ?? 0));
 
         return max(0, (int) $this->stock - $allocated);
