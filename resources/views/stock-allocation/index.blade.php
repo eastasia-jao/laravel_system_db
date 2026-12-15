@@ -64,7 +64,7 @@
     </div>
 
     <div class="card workspace-card p-3 mb-4">
-        <form method="GET" action="{{ route('stock-allocation.index') }}" class="row g-3 align-items-end">
+        <form id="allocation-filter-form" method="GET" action="{{ route('stock-allocation.index') }}" class="row g-3 align-items-end">
             @if($allocationHubs->count() > 1)
                 <div class="col-md-3">
                     <label class="small text-muted fw-bold"><i class="fa-solid fa-store me-1"></i>STORE HUB</label>
@@ -194,7 +194,7 @@
                     </tbody>
                 </table>
             </div>
-            <div class="p-3">{{ $products->links() }}</div>
+            <div class="p-3 allocation-pagination">{{ $products->links() }}</div>
         </div>
     </form>
 </div>
@@ -290,9 +290,7 @@
 @endif
 
 <script>
-    const allocationSelectionKey = 'stockAllocationSelectedIds';
-    const storedAllocationSelection = JSON.parse(sessionStorage.getItem(allocationSelectionKey) || '[]');
-    const allocationSelectedIds = new Set(storedAllocationSelection.map(String));
+    const allocationSelectedIds = new Set(@json(array_map('strval', $selectedAllocationIds ?? [])));
     const allocationSelectAll = document.getElementById('allocation-select-all');
     const allocationRowCheckboxes = [...document.querySelectorAll('.allocation-row-checkbox')];
     allocationRowCheckboxes.forEach((checkbox) => {
@@ -303,19 +301,11 @@
             } else {
                 allocationSelectedIds.delete(String(checkbox.value));
             }
-            sessionStorage.setItem(allocationSelectionKey, JSON.stringify([...allocationSelectedIds]));
             allocationSelectAll.checked = allocationRowCheckboxes.length > 0
                 && allocationRowCheckboxes.every((item) => item.checked);
             allocationSelectAll.indeterminate = !allocationSelectAll.checked
                 && allocationRowCheckboxes.some((item) => item.checked);
             syncAllocationExportIds();
-
-            document.querySelectorAll('[data-allocation-export-scope]').forEach((button) => {
-                button.addEventListener('click', function () {
-                    document.getElementById('allocation-export-scope').value = button.dataset.allocationExportScope;
-                });
-            });
-
         });
     });
     allocationSelectAll?.addEventListener('change', function () {
@@ -327,7 +317,6 @@
                 allocationSelectedIds.delete(String(checkbox.value));
             }
         });
-        sessionStorage.setItem(allocationSelectionKey, JSON.stringify([...allocationSelectedIds]));
         syncAllocationExportIds();
     });
     allocationSelectAll.checked = allocationRowCheckboxes.length > 0
@@ -338,6 +327,24 @@
         const container = document.getElementById('allocation-selected-export-ids');
         if (!container) return;
         container.replaceChildren();
+        const filterForm = document.getElementById('allocation-filter-form');
+        if (filterForm) {
+            filterForm.querySelectorAll('input[data-allocation-selection]').forEach((input) => input.remove());
+            allocationSelectedIds.forEach((selectedId) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'selected_ids[]';
+                input.value = selectedId;
+                input.dataset.allocationSelection = '1';
+                filterForm.appendChild(input);
+            });
+        }
+        document.querySelectorAll('.allocation-pagination a.page-link').forEach((link) => {
+            const url = new URL(link.href, window.location.href);
+            url.searchParams.delete('selected_ids[]');
+            allocationSelectedIds.forEach((selectedId) => url.searchParams.append('selected_ids[]', selectedId));
+            link.href = url.toString();
+        });
         const selectedButton = document.getElementById('allocation-export-selected');
         if (selectedButton) {
             selectedButton.disabled = allocationSelectedIds.size === 0;
@@ -352,6 +359,15 @@
         });
     }
     syncAllocationExportIds();
+
+    document.querySelectorAll('[data-allocation-export-scope]').forEach((button) => {
+        button.addEventListener('click', function () {
+            const scopeInput = document.getElementById('allocation-export-scope');
+            if (scopeInput) {
+                scopeInput.value = button.dataset.allocationExportScope;
+            }
+        });
+    });
 
     if (document.getElementById('allocationReviewModal')) {
         new bootstrap.Modal(document.getElementById('allocationReviewModal')).show();

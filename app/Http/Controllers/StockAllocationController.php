@@ -25,6 +25,8 @@ class StockAllocationController extends Controller
         $filters = $request->validate([
             'sold_from' => ['nullable', 'date_format:Y-m-d', 'required_with:sold_to'],
             'sold_to' => ['nullable', 'date_format:Y-m-d', 'required_with:sold_from', 'after_or_equal:sold_from'],
+            'selected_ids' => ['nullable', 'array'],
+            'selected_ids.*' => ['integer', 'exists:products,id'],
         ]);
         $soldFrom = $filters['sold_from'] ?? null;
         $soldTo = $filters['sold_to'] ?? null;
@@ -113,6 +115,7 @@ class StockAllocationController extends Controller
         if (is_array($allocationImportReview) && (int) ($allocationImportReview['hub_id'] ?? 0) !== (int) ($hub?->id ?? 0)) {
             $allocationImportReview = null;
         }
+        $selectedAllocationIds = array_values(array_unique(array_map('intval', $request->input('selected_ids', []))));
 
         return view('stock-allocation.index', compact(
             'products',
@@ -123,6 +126,7 @@ class StockAllocationController extends Controller
             'soldTo',
             'hasSoldDateRange',
             'allocationImportReview',
+            'selectedAllocationIds',
         ));
     }
 
