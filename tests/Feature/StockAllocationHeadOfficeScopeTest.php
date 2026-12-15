@@ -36,6 +36,8 @@ class StockAllocationHeadOfficeScopeTest extends TestCase
             ->assertSee('<th>Online</th>', false)
             ->assertDontSee('Online / Event / Restock')
             ->assertSee('Total Physical Stocks')
+            ->assertSee('Total Channel Allocations')
+            ->assertDontSee('Total Allocated Remaining')
             ->assertSee('<span class="total-physical-stock">47</span>', false)
             ->assertDontSee('Good Stock:')
             ->assertDontSee('Damaged Stock:')

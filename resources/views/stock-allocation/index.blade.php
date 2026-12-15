@@ -153,7 +153,7 @@
                             <th>TikTok</th>
                             <th>Online Store</th>
                             <th>Walk-In Sold</th>
-                            <th class="remaining-heading">Total Allocated Remaining</th>
+                            <th class="remaining-heading">Total Channel Allocations</th>
                         </tr>
                     </thead>
                     <tbody>
