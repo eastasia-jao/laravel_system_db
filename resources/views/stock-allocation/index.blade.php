@@ -288,28 +288,53 @@
 @endif
 
 <script>
+    const allocationSelectionKey = 'stockAllocationSelectedIds';
+    const storedAllocationSelection = JSON.parse(sessionStorage.getItem(allocationSelectionKey) || '[]');
+    const allocationSelectedIds = new Set(storedAllocationSelection.map(String));
     const allocationSelectAll = document.getElementById('allocation-select-all');
     const allocationRowCheckboxes = [...document.querySelectorAll('.allocation-row-checkbox')];
+    allocationRowCheckboxes.forEach((checkbox) => {
+        checkbox.checked = allocationSelectedIds.has(String(checkbox.value));
+        checkbox.addEventListener('change', () => {
+            if (checkbox.checked) {
+                allocationSelectedIds.add(String(checkbox.value));
+            } else {
+                allocationSelectedIds.delete(String(checkbox.value));
+            }
+            sessionStorage.setItem(allocationSelectionKey, JSON.stringify([...allocationSelectedIds]));
+            allocationSelectAll.checked = allocationRowCheckboxes.length > 0
+                && allocationRowCheckboxes.every((item) => item.checked);
+            allocationSelectAll.indeterminate = !allocationSelectAll.checked
+                && allocationRowCheckboxes.some((item) => item.checked);
+            syncAllocationExportIds();
+
+        });
+    });
     allocationSelectAll?.addEventListener('change', function () {
-        allocationRowCheckboxes.forEach((checkbox) => { checkbox.checked = allocationSelectAll.checked; });
+        allocationRowCheckboxes.forEach((checkbox) => {
+            checkbox.checked = allocationSelectAll.checked;
+            if (checkbox.checked) {
+                allocationSelectedIds.add(String(checkbox.value));
+            } else {
+                allocationSelectedIds.delete(String(checkbox.value));
+            }
+        });
+        sessionStorage.setItem(allocationSelectionKey, JSON.stringify([...allocationSelectedIds]));
         syncAllocationExportIds();
     });
-    allocationRowCheckboxes.forEach((checkbox) => checkbox.addEventListener('change', () => {
-        allocationSelectAll.checked = allocationRowCheckboxes.length > 0
-            && allocationRowCheckboxes.every((item) => item.checked);
-        allocationSelectAll.indeterminate = !allocationSelectAll.checked
-            && allocationRowCheckboxes.some((item) => item.checked);
-        syncAllocationExportIds();
-    }));
+    allocationSelectAll.checked = allocationRowCheckboxes.length > 0
+        && allocationRowCheckboxes.every((item) => item.checked);
+    allocationSelectAll.indeterminate = !allocationSelectAll.checked
+        && allocationRowCheckboxes.some((item) => item.checked);
     function syncAllocationExportIds() {
         const container = document.getElementById('allocation-selected-export-ids');
         if (!container) return;
         container.replaceChildren();
-        allocationRowCheckboxes.filter((checkbox) => checkbox.checked).forEach((checkbox) => {
+        allocationSelectedIds.forEach((selectedId) => {
             const input = document.createElement('input');
             input.type = 'hidden';
             input.name = 'selected_ids[]';
-            input.value = checkbox.value;
+            input.value = selectedId;
             container.appendChild(input);
         });
     }
