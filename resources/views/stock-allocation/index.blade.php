@@ -27,6 +27,14 @@
     .allocation-table thead th:not(:first-child) { text-align: center; vertical-align: middle; }
     .allocation-table tbody td { height: 70px; vertical-align: middle; }
     .allocation-table .product-cell small { display: block; margin-top: .2rem; color: #64748b; }
+    .allocation-import-loading { position: fixed; inset: 0; z-index: 1080; display: grid; place-items: center; background: rgba(15,23,42,.58); backdrop-filter: blur(4px); }
+    .allocation-import-loading[hidden] { display: none; }
+    .allocation-import-loading-card { width: min(440px, calc(100vw - 2rem)); padding: 1.5rem; border: 1px solid rgba(255,255,255,.35); border-radius: 18px; background: #fff; box-shadow: 0 24px 70px rgba(15,23,42,.28); text-align: center; }
+    .allocation-import-spinner { width: 54px; height: 54px; margin: 0 auto 1rem; border: 5px solid #dbeafe; border-top-color: #2563eb; border-radius: 50%; animation: allocationImportSpin .8s linear infinite; }
+    .allocation-import-progress { height: 8px; overflow: hidden; border-radius: 999px; background: #e2e8f0; }
+    .allocation-import-progress::after { content: ''; display: block; width: 42%; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#60a5fa,#2563eb,#60a5fa); background-size: 200% 100%; animation: allocationImportProgress 1.1s ease-in-out infinite; }
+    @keyframes allocationImportSpin { to { transform: rotate(360deg); } }
+    @keyframes allocationImportProgress { 0% { transform: translateX(-110%); background-position: 100% 0; } 100% { transform: translateX(250%); background-position: 0 0; } }
 </style>
 @php($canEditAllocations = auth()->user()->can('manage-inventory') && $hub)
 @php($returnToQueue = request('return_to') === 'verification-queue')
@@ -202,7 +210,7 @@
 <div class="modal fade" id="allocationImportModal" tabindex="-1" aria-labelledby="allocationImportModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <form method="POST" action="{{ route('stock-allocation.import') }}" enctype="multipart/form-data">
+            <form id="allocationImportForm" method="POST" action="{{ route('stock-allocation.import') }}" enctype="multipart/form-data">
                 @csrf
                 <input type="hidden" name="hub_id" value="{{ $hub?->id }}">
                 <div class="modal-header">
@@ -280,7 +288,7 @@
                     @if(request('search'))<input type="hidden" name="search" value="{{ request('search') }}">@endif
                     <button type="submit" class="btn btn-outline-secondary">Cancel Import</button>
                 </form>
-                <form method="POST" action="{{ route('stock-allocation.import.confirm') }}">
+                <form id="allocationImportConfirmForm" method="POST" action="{{ route('stock-allocation.import.confirm') }}">
                     @csrf
                     <input type="hidden" name="hub_id" value="{{ $allocationImportReview['hub_id'] }}">
                     <button type="submit" class="btn btn-primary" @disabled($allocationImportReview['has_errors'])><i class="fa-solid fa-check me-1"></i>Apply Allocations</button>
@@ -291,7 +299,39 @@
 </div>
 @endif
 
+<div id="allocationImportLoading" class="allocation-import-loading" hidden role="status" aria-live="polite" aria-label="Processing allocation import">
+    <div class="allocation-import-loading-card">
+        <div class="allocation-import-spinner" aria-hidden="true"></div>
+        <h5 class="fw-bold mb-2">Processing Excel import</h5>
+        <p class="text-muted mb-3" id="allocationImportLoadingText">Opening the worksheet...</p>
+        <div class="allocation-import-progress" aria-hidden="true"></div>
+    </div>
+</div>
+
 <script>
+    const allocationImportLoading = document.getElementById('allocationImportLoading');
+    const allocationImportLoadingText = document.getElementById('allocationImportLoadingText');
+    let allocationImportStageTimer = null;
+    const showAllocationImportLoading = (action) => {
+        if (!allocationImportLoading) return;
+        allocationImportLoading.hidden = false;
+        const stages = action === 'confirm'
+            ? ['Validating reviewed allocations...', 'Applying channel stock...', 'Saving allocation changes...']
+            : ['Opening the Excel worksheet...', 'Matching ITEM IDs...', 'Validating stock and allocations...', 'Preparing review...'];
+        let stage = 0;
+        if (allocationImportLoadingText) allocationImportLoadingText.textContent = stages[0];
+        clearInterval(allocationImportStageTimer);
+        allocationImportStageTimer = setInterval(() => {
+            stage = Math.min(stage + 1, stages.length - 1);
+            if (allocationImportLoadingText) allocationImportLoadingText.textContent = stages[stage];
+        }, 900);
+    };
+    document.getElementById('allocationImportForm')?.addEventListener('submit', function () {
+        showAllocationImportLoading('import');
+    });
+    document.getElementById('allocationImportConfirmForm')?.addEventListener('submit', function () {
+        showAllocationImportLoading('confirm');
+    });
     const allocationSelectedIds = new Set(@json(array_map('strval', $selectedAllocationIds ?? [])));
     const allocationSelectAll = document.getElementById('allocation-select-all');
     const allocationRowCheckboxes = [...document.querySelectorAll('.allocation-row-checkbox')];

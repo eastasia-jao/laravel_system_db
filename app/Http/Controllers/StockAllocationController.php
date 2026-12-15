@@ -254,6 +254,12 @@ class StockAllocationController extends Controller
                 ->whereHas('catalogProduct', fn ($catalog) => $catalog->whereRaw('LOWER(TRIM(item_id)) = ?', [strtolower($itemId)]))
                 ->with('stockAllocation')
                 ->first();
+            if (! $product && ctype_digit($itemId)) {
+                $product = Product::where('store_hub_id', $hub->id)
+                    ->whereKey((int) $itemId)
+                    ->with('stockAllocation')
+                    ->first();
+            }
             if (! $product) {
                 throw ValidationException::withMessages(['file' => "Row {$line} has unknown Item ID {$itemId}."]);
             }
