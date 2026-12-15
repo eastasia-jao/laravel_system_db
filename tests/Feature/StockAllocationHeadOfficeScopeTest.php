@@ -171,13 +171,21 @@ class StockAllocationHeadOfficeScopeTest extends TestCase
             'stock' => 20,
             'status' => 'active',
         ]);
+        Product::create([
+            'store_hub_id' => $headOffice->id,
+            'item_id' => 'ALLOC-002',
+            'name' => 'Second Allocation Worksheet Item',
+            'stock' => 12,
+            'status' => 'active',
+        ]);
         $admin = User::factory()->create(['role' => 'admin']);
 
         $index = $this->actingAs($admin)->get(route('stock-allocation.index', ['hub_id' => $headOffice->id]));
         $index->assertOk()
             ->assertSee('allocation-select-all', false)
             ->assertSee('Import Excel')
-            ->assertSee('Export Excel');
+            ->assertSee('Export All')
+            ->assertSee('Export Selected');
 
         $export = $this->actingAs($admin)->post(route('stock-allocation.export'), [
             'hub_id' => $headOffice->id,
@@ -189,6 +197,18 @@ class StockAllocationHeadOfficeScopeTest extends TestCase
         $exportRows = XlsxTable::read($exportPath);
         $this->assertSame('ITEM ID', $exportRows[0][0]);
         @unlink($exportPath);
+
+        $exportAll = $this->actingAs($admin)->post(route('stock-allocation.export'), [
+            'hub_id' => $headOffice->id,
+            'export_scope' => 'all',
+            'selected_ids' => [$product->id],
+        ]);
+        $exportAll->assertOk();
+        $exportAllPath = tempnam(sys_get_temp_dir(), 'allocation-export-all') ?: '/tmp/allocation-export-all.xlsx';
+        file_put_contents($exportAllPath, $exportAll->getContent());
+        $allRows = XlsxTable::read($exportAllPath);
+        $this->assertGreaterThanOrEqual(3, count($allRows));
+        @unlink($exportAllPath);
 
         $workbook = ProductExportWorkbook::fromRows([
             ['ITEM ID', 'Product Name', 'Total Physical Stocks', 'Online', 'Wholesale', 'Shopee', 'Lazada', 'Tiktok', 'Online Store'],

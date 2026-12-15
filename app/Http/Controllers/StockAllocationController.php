@@ -131,6 +131,7 @@ class StockAllocationController extends Controller
         $validated = $request->validate([
             'hub_id' => ['required', 'integer', 'exists:store_hubs,id'],
             'search' => ['nullable', 'string', 'max:255'],
+            'export_scope' => ['nullable', 'in:all,selected'],
             'selected_ids' => ['nullable', 'array'],
             'selected_ids.*' => ['integer', 'exists:products,id'],
         ]);
@@ -145,7 +146,8 @@ class StockAllocationController extends Controller
             ->where('store_hub_id', $hub->id);
 
         $selectedIds = array_values(array_unique(array_map('intval', $validated['selected_ids'] ?? [])));
-        if ($selectedIds !== []) {
+        $exportScope = $validated['export_scope'] ?? ($selectedIds !== [] ? 'selected' : 'all');
+        if ($exportScope === 'selected' && $selectedIds !== []) {
             $query->whereIn('id', $selectedIds);
         } elseif (filled($validated['search'] ?? null)) {
             $search = (string) $validated['search'];

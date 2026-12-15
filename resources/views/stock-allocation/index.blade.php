@@ -44,7 +44,9 @@
                     <input type="hidden" name="hub_id" value="{{ $hub->id }}">
                     @if(request('search'))<input type="hidden" name="search" value="{{ request('search') }}">@endif
                     <div id="allocation-selected-export-ids"></div>
-                    <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-file-export me-2"></i>Export Excel</button>
+                    <input type="hidden" name="export_scope" value="all" id="allocation-export-scope">
+                    <button type="submit" class="btn btn-outline-primary" data-allocation-export-scope="all"><i class="fa-solid fa-file-export me-2"></i>Export All</button>
+                    <button type="submit" class="btn btn-outline-primary" data-allocation-export-scope="selected" id="allocation-export-selected" disabled><i class="fa-solid fa-file-export me-2"></i>Export Selected</button>
                 </form>
                 <button form="allocation-form" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-2"></i>Save Allocations</button>
             </x-slot:actions>
@@ -308,6 +310,12 @@
                 && allocationRowCheckboxes.some((item) => item.checked);
             syncAllocationExportIds();
 
+            document.querySelectorAll('[data-allocation-export-scope]').forEach((button) => {
+                button.addEventListener('click', function () {
+                    document.getElementById('allocation-export-scope').value = button.dataset.allocationExportScope;
+                });
+            });
+
         });
     });
     allocationSelectAll?.addEventListener('change', function () {
@@ -330,6 +338,11 @@
         const container = document.getElementById('allocation-selected-export-ids');
         if (!container) return;
         container.replaceChildren();
+        const selectedButton = document.getElementById('allocation-export-selected');
+        if (selectedButton) {
+            selectedButton.disabled = allocationSelectedIds.size === 0;
+            selectedButton.innerHTML = `<i class="fa-solid fa-file-export me-2"></i>Export Selected${allocationSelectedIds.size ? ` (${allocationSelectedIds.size})` : ''}`;
+        }
         allocationSelectedIds.forEach((selectedId) => {
             const input = document.createElement('input');
             input.type = 'hidden';
