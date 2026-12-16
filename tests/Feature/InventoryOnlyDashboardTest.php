@@ -228,7 +228,7 @@ class InventoryOnlyDashboardTest extends TestCase
         $this->assertStringContainsString('Product,"In stock","Sold (90d)"', $export->streamedContent());
     }
 
-    public function test_national_inventory_keeps_its_existing_inventory_panels(): void
+    public function test_national_inventory_hides_sales_and_slow_moving_reports(): void
     {
         $hub = StoreHub::create([
             'name' => 'National Inventory',
@@ -242,8 +242,9 @@ class InventoryOnlyDashboardTest extends TestCase
             'hub_id' => $hub->id,
             'inventory_scope' => 'national',
         ]))->assertOk()
-            ->assertSee('Top 10 Products')
+            ->assertDontSee('Top 10 Products')
             ->assertDontSee('Top 10 Sold Items')
+            ->assertDontSee('Slow-Moving Items')
             ->assertDontSee('Tied-up value');
     }
 

@@ -20,13 +20,6 @@
     .inventory-dashboard .health-label { color: #64748b; font-size: .68rem; font-weight: 800; letter-spacing: .035em; text-transform: uppercase; }
     .inventory-dashboard .health-value { margin-top: .25rem; color: #17345d; font-size: 1.5rem; font-weight: 850; font-variant-numeric: tabular-nums; }
     .inventory-dashboard .health-help { color: #64748b; font-size: .68rem; }
-    .inventory-dashboard .product-panel { min-height: 410px; }
-    .inventory-dashboard .product-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: .7rem; align-items: center; padding: .8rem 0; border-bottom: 1px solid #edf1f6; }
-    .inventory-dashboard .rank { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 9px; color: #52627a; background: #f1f5f9; font-size: .75rem; font-weight: 800; }
-    .inventory-dashboard .product-name { color: #243247; font-size: .82rem; font-weight: 700; }
-    .inventory-dashboard .product-code { color: #94a3b8; font-size: .68rem; }
-    .inventory-dashboard .product-value { color: #17345d; font-size: .8rem; font-weight: 800; text-align: right; white-space: nowrap; }
-    .inventory-dashboard .product-meta { color: #64748b; font-size: .67rem; font-weight: 500; }
     .inventory-dashboard .empty-state { padding: 3rem 1rem; color: #64748b; font-size: .82rem; text-align: center; }
     .inventory-dashboard .report-table { min-width: 760px; }
     .inventory-dashboard .report-table thead th { color: #52627a; background: #f8fafc; font-size: .7rem; font-weight: 800; white-space: nowrap; }
@@ -132,26 +125,7 @@
         </div>
     </section>
 
-    @if($isNationalInventoryDashboard)
-        <div class="row g-4">
-            <div class="col-xl-6"><section class="panel product-panel p-3 p-lg-4 h-100">
-                <h2 class="section-title mb-1"><i class="fa-solid fa-ranking-star text-warning me-2"></i>Top 10 Products</h2>
-                <p class="section-help mb-3">Products with the highest current good-stock quantity.</p>
-                @forelse($topInventoryProducts as $product)
-                    <div class="product-row"><span class="rank">{{ $loop->iteration }}</span><div><div class="product-name">{{ $product['name'] }}</div><div class="product-code">Item {{ $product['item_id'] }}</div></div><div class="product-value">{{ number_format($product['stock']) }} units<div class="product-meta">{{ number_format($product['allocated']) }} allocated</div></div></div>
-                @empty<div class="empty-state">No active inventory products found.</div>@endforelse
-            </section></div>
-
-            <div class="col-xl-6"><section class="panel product-panel p-3 p-lg-4 h-100">
-                <h2 class="section-title mb-1"><i class="fa-solid fa-hourglass-half text-secondary me-2"></i>Slow-Moving Items</h2>
-                <p class="section-help mb-3">In-stock products with the lowest inventory movement from {{ $fromDate->format('M d, Y') }} to {{ $asOf->format('M d, Y') }}.</p>
-                @forelse($slowInventoryItems as $product)
-                    <div class="product-row"><span class="rank">{{ $slowInventoryItems->firstItem() + $loop->index }}</span><div><div class="product-name">{{ $product['name'] }}</div><div class="product-code">Item {{ $product['item_id'] }}</div></div><div class="product-value">{{ number_format($product['movement_units']) }} moved<div class="product-meta">{{ number_format($product['stock']) }} in stock</div></div></div>
-                @empty<div class="empty-state">No in-stock products found.</div>@endforelse
-                @if($slowInventoryItems->hasPages())<div class="mt-3">{{ $slowInventoryItems->onEachSide(1)->links() }}</div>@endif
-            </section></div>
-        </div>
-    @else
+    @if(!$isNationalInventoryDashboard)
         <section class="panel p-3 p-lg-4 mb-4">
             <div class="mb-3">
                 <h2 class="section-title mb-1"><i class="fa-solid fa-ranking-star text-warning me-2"></i>Top 10 Sold Items</h2>

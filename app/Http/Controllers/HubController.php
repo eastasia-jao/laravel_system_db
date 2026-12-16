@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\InventoryTransaction;
 use App\Models\NationalProduct;
 use App\Models\PendingSale;
 use App\Models\Product;
@@ -192,18 +191,8 @@ class HubController extends Controller
 
         $movementDateRange = [$fromDate->toDateString(), $asOf->toDateString()];
         if ($isNationalInventoryDashboard) {
-            $movementTotals = InventoryTransaction::query()
-                ->whereNotNull('national_product_id')
-                ->whereBetween('occurred_on', $movementDateRange)
-                ->selectRaw('national_product_id AS inventory_product_id, SUM(quantity) AS movement_units, MAX(occurred_on) AS last_movement_on')
-                ->groupBy('national_product_id')
-                ->get()
-                ->keyBy('inventory_product_id');
-
             $inventoryRows = NationalProduct::query()->where('status', 'active')->get()
-                ->map(function (NationalProduct $product) use ($movementTotals) {
-                    $movement = $movementTotals->get($product->id);
-
+                ->map(function (NationalProduct $product) {
                     return [
                         'id' => $product->id,
                         'name' => $product->name ?: $product->item_id,
@@ -212,29 +201,18 @@ class HubController extends Controller
                         'allocated' => 0,
                         'unallocated' => max(0, (int) $product->stock),
                         'damaged' => max(0, (int) $product->damaged_stock),
-                        'movement_units' => (int) ($movement?->movement_units ?? 0),
-                        'last_movement_on' => $movement?->last_movement_on,
                     ];
                 });
         } else {
-            $movementTotals = InventoryTransaction::query()
-                ->whereIn('store_hub_id', $scopeIds)
-                ->whereNotNull('product_id')
-                ->whereBetween('occurred_on', $movementDateRange)
-                ->selectRaw('product_id AS inventory_product_id, SUM(quantity) AS movement_units, MAX(occurred_on) AS last_movement_on')
-                ->groupBy('product_id')
-                ->get()
-                ->keyBy('inventory_product_id');
             $allocationChannels = ['online', 'online_store', 'wholesale', 'shopee', 'lazada', 'tiktok'];
             $inventoryRows = Product::query()
                 ->with('stockAllocation')
                 ->whereIn('store_hub_id', $scopeIds)
                 ->where('status', 'active')
                 ->get()
-                ->map(function (Product $product) use ($movementTotals, $allocationChannels) {
+                ->map(function (Product $product) use ($allocationChannels) {
                     $allocated = collect($allocationChannels)
                         ->sum(fn (string $channel) => max(0, (int) ($product->stockAllocation?->{$channel} ?? 0)));
-                    $movement = $movementTotals->get($product->id);
 
                     return [
                         'id' => $product->id,
@@ -246,8 +224,6 @@ class HubController extends Controller
                         'damaged' => max(0, (int) $product->damaged_stock),
                         'cost_price' => (float) ($product->cost_price ?? 0),
                         'created_on' => $product->created_at?->toDateString(),
-                        'movement_units' => (int) ($movement?->movement_units ?? 0),
-                        'last_movement_on' => $movement?->last_movement_on,
                     ];
                 });
         }
@@ -259,22 +235,6 @@ class HubController extends Controller
             'unallocated_stock' => (int) $inventoryRows->sum('unallocated'),
             'damaged_stock' => (int) $inventoryRows->sum('damaged'),
         ];
-        $topInventoryProducts = $inventoryRows
-            ->sortByDesc(fn (array $product) => [$product['stock'], $product['movement_units'], -$product['id']])
-            ->take(10)
-            ->values();
-        $slowInventoryItems = $inventoryRows
-            ->filter(fn (array $product) => $product['stock'] > 0)
-            ->sortBy(fn (array $product) => [$product['movement_units'], $product['last_movement_on'] ?: '0000-00-00', $product['id']])
-            ->values();
-        $slowInventoryItems = (new LengthAwarePaginator(
-            $slowInventoryItems->forPage(LengthAwarePaginator::resolveCurrentPage('slow_page'), 10)->values(),
-            $slowInventoryItems->count(),
-            10,
-            LengthAwarePaginator::resolveCurrentPage('slow_page'),
-            ['path' => $request->url(), 'pageName' => 'slow_page']
-        ))->withQueryString();
-
         $topSoldProducts = collect();
         $slowReportSummary = [
             'slow' => 0,
@@ -502,8 +462,8 @@ class HubController extends Controller
 
         return view('dashboard', compact(
             'dashboardHubs', 'hubId', 'fromDate', 'asOf', 'inventoryHealth', 'inventoryOverview',
-            'topInventoryProducts', 'slowInventoryItems', 'topSoldProducts', 'slowReportSummary',
-            'slowReportItems', 'slowStatus', 'slowSearch', 'scopeName', 'pendingVerificationCount',
+            'topSoldProducts', 'slowReportSummary', 'slowReportItems', 'slowStatus', 'slowSearch',
+            'scopeName', 'pendingVerificationCount',
             'canViewNationalInventory', 'nationalInventoryHubId', 'isNationalInventoryDashboard'
         ));
     }
