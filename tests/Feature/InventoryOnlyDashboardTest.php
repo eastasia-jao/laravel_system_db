@@ -228,6 +228,58 @@ class InventoryOnlyDashboardTest extends TestCase
         $this->assertStringContainsString('Product,"In stock","Sold (90d)"', $export->streamedContent());
     }
 
+    public function test_top_sold_items_are_separated_by_channel_with_channel_prices_and_stock(): void
+    {
+        $hub = StoreHub::create([
+            'name' => 'Channel Ranking Reports',
+            'code' => 'CHANNEL-RANKING',
+            'status' => 'active',
+            'is_head_office' => true,
+        ]);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $product = Product::create([
+            'store_hub_id' => $hub->id,
+            'item_id' => 'CHANNEL-PRICE-001',
+            'name' => 'Multi-channel Canvas',
+            'stock' => 100,
+            'status' => 'active',
+        ]);
+        ProductStockAllocation::create([
+            'product_id' => $product->id,
+            'online' => 12,
+            'online_store' => 7,
+        ]);
+
+        $this->createSale($admin, $hub, $product, 5, '2026-12-14', 200, 'online');
+        $this->createSale($admin, $hub, $product, 4, '2026-12-14', 150, 'online_store');
+        $this->createSale($admin, $hub, $product, 3, '2026-12-15', 125, 'walk_in');
+
+        $response = $this->actingAs($admin)->get(route('dashboard', [
+            'hub_id' => $hub->id,
+            'from' => '2026-12-01',
+            'to' => '2026-12-16',
+        ]))->assertOk()
+            ->assertSee('Channel stock')
+            ->assertSee('Online Orders')
+            ->assertSee('Online Store')
+            ->assertSee('Walk-In');
+
+        $ranked = $response->viewData('topSoldProducts');
+        $this->assertCount(3, $ranked);
+        $this->assertSame('online', $ranked[0]['channel']);
+        $this->assertSame(5, $ranked[0]['qty_sold']);
+        $this->assertSame(1000.0, $ranked[0]['sales_amount']);
+        $this->assertSame(12, $ranked[0]['stock']);
+        $this->assertSame('online_store', $ranked[1]['channel']);
+        $this->assertSame(4, $ranked[1]['qty_sold']);
+        $this->assertSame(600.0, $ranked[1]['sales_amount']);
+        $this->assertSame(7, $ranked[1]['stock']);
+        $this->assertSame('walk_in', $ranked[2]['channel']);
+        $this->assertSame(3, $ranked[2]['qty_sold']);
+        $this->assertSame(375.0, $ranked[2]['sales_amount']);
+        $this->assertSame(81, $ranked[2]['stock']);
+    }
+
     public function test_national_inventory_hides_sales_and_slow_moving_reports(): void
     {
         $hub = StoreHub::create([

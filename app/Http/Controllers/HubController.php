@@ -47,7 +47,7 @@ class HubController extends Controller
         if ($stockChannel === 'walk_in') {
             $allocated = implode(' + ', array_map(
                 fn ($channel) => "COALESCE(product_stock_allocations.{$channel}, 0)",
-                ['online', 'wholesale', 'shopee', 'lazada', 'tiktok']
+                ['online', 'online_store', 'wholesale', 'shopee', 'lazada', 'tiktok']
             ));
             $remaining = "products.stock - ({$allocated})";
             $stockExpression = "CASE WHEN {$remaining} > 0 THEN {$remaining} ELSE 0 END";
@@ -221,6 +221,9 @@ class HubController extends Controller
                         'stock' => max(0, (int) $product->stock),
                         'allocated' => $allocated,
                         'unallocated' => max(0, (int) $product->stock - $allocated),
+                        'channel_stock' => collect($allocationChannels)->mapWithKeys(
+                            fn (string $channel) => [$channel => max(0, (int) ($product->stockAllocation?->{$channel} ?? 0))]
+                        )->all(),
                         'damaged' => max(0, (int) $product->damaged_stock),
                         'cost_price' => (float) ($product->cost_price ?? 0),
                         'created_on' => $product->created_at?->toDateString(),
@@ -280,6 +283,26 @@ class HubController extends Controller
                     $reportChannels
                 );
             };
+            $normalizeReportChannel = static function (?string $channel): string {
+                $normalized = strtolower(str_replace(['-', ' '], '_', trim((string) $channel)));
+
+                return match ($normalized) {
+                    'online_order', 'online_orders', 'online_sales' => 'online',
+                    'walkin' => 'walk_in',
+                    default => $normalized ?: 'unknown',
+                };
+            };
+            $reportChannelLabels = [
+                'online' => 'Online Orders',
+                'online_store' => 'Online Store',
+                'wholesale' => 'Wholesale',
+                'shopee' => 'Shopee',
+                'lazada' => 'Lazada',
+                'tiktok' => 'TikTok',
+                'walk_in' => 'Walk-In',
+                'fully_booked' => 'Fully Booked',
+                'event' => 'Event',
+            ];
             $topSalesQuery = SalesTransaction::query()
                 ->whereIn('store_hub_id', $scopeIds)
                 ->whereIn('status', ['completed', 'confirmed'])
@@ -291,7 +314,8 @@ class HubController extends Controller
             $topSalesTotals = [];
 
             foreach ($topSales as $sale) {
-                if (strtolower(str_replace(['-', ' '], '_', (string) $sale->channel_type)) === 'tiktok'
+                $channel = $normalizeReportChannel($sale->channel_type);
+                if ($channel === 'tiktok'
                     && $sale->isTikTokFullyReturned()) {
                     continue;
                 }
@@ -303,24 +327,36 @@ class HubController extends Controller
                         continue;
                     }
 
-                    $topSalesTotals[$item->product_id] ??= ['units' => 0, 'amount' => 0.0];
-                    $topSalesTotals[$item->product_id]['units'] += $quantity;
-                    $topSalesTotals[$item->product_id]['amount'] += (int) $item->quantity > 0
+                    $rankingKey = $item->product_id.'|'.$channel;
+                    $topSalesTotals[$rankingKey] ??= [
+                        'product_id' => (int) $item->product_id,
+                        'channel' => $channel,
+                        'units' => 0,
+                        'amount' => 0.0,
+                    ];
+                    $topSalesTotals[$rankingKey]['units'] += $quantity;
+                    $topSalesTotals[$rankingKey]['amount'] += (int) $item->quantity > 0
                         ? (float) $item->line_total * $quantity / (int) $item->quantity
                         : 0.0;
                 }
             }
 
             $topSoldProducts = collect($topSalesTotals)
-                ->map(function (array $totals, int|string $productId) use ($inventoryById) {
-                    $product = $inventoryById->get((int) $productId);
+                ->map(function (array $totals) use ($inventoryById, $reportChannelLabels) {
+                    $product = $inventoryById->get($totals['product_id']);
+                    $channel = $totals['channel'];
+                    $channelStock = $channel === 'walk_in'
+                        ? (int) $product['unallocated']
+                        : (int) ($product['channel_stock'][$channel] ?? $product['stock']);
 
                     return [
                         'name' => $product['name'],
                         'item_id' => $product['item_id'],
+                        'channel' => $channel,
+                        'channel_label' => $reportChannelLabels[$channel] ?? str($channel)->headline()->toString(),
                         'qty_sold' => (int) $totals['units'],
                         'sales_amount' => round((float) $totals['amount'], 2),
-                        'stock' => (int) $product['stock'],
+                        'stock' => $channelStock,
                     ];
                 })
                 ->sortBy([

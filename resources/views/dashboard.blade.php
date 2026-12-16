@@ -133,12 +133,12 @@
             </div>
             <div class="table-responsive">
                 <table class="table table-sm report-table align-middle mb-0">
-                    <thead><tr><th>Rank</th><th>Product</th><th class="text-end">Qty sold</th><th class="text-end">Sales amount</th><th class="text-end">In stock</th></tr></thead>
+                    <thead><tr><th>Rank</th><th>Product</th><th>Channel</th><th class="text-end">Qty sold</th><th class="text-end">Sales amount</th><th class="text-end">Channel stock</th></tr></thead>
                     <tbody>
                         @forelse($topSoldProducts as $product)
-                            <tr><td class="report-number">{{ $loop->iteration }}</td><td class="report-product">{{ $product['name'] }}</td><td class="text-end report-number">{{ number_format($product['qty_sold']) }}</td><td class="text-end report-number">₱{{ number_format($product['sales_amount'], 2) }}</td><td class="text-end">{{ number_format($product['stock']) }}</td></tr>
+                            <tr><td class="report-number">{{ $loop->iteration }}</td><td class="report-product">{{ $product['name'] }}</td><td><span class="badge rounded-pill text-bg-light border text-dark">{{ $product['channel_label'] }}</span></td><td class="text-end report-number">{{ number_format($product['qty_sold']) }}</td><td class="text-end report-number">₱{{ number_format($product['sales_amount'], 2) }}</td><td class="text-end report-number">{{ number_format($product['stock']) }}</td></tr>
                         @empty
-                            <tr><td colspan="5" class="empty-state">No sold products found in this date range.</td></tr>
+                            <tr><td colspan="6" class="empty-state">No sold products found in this date range.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
