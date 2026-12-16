@@ -221,9 +221,6 @@ class HubController extends Controller
                         'stock' => max(0, (int) $product->stock),
                         'allocated' => $allocated,
                         'unallocated' => max(0, (int) $product->stock - $allocated),
-                        'channel_stock' => collect($allocationChannels)->mapWithKeys(
-                            fn (string $channel) => [$channel => max(0, (int) ($product->stockAllocation?->{$channel} ?? 0))]
-                        )->all(),
                         'damaged' => max(0, (int) $product->damaged_stock),
                         'cost_price' => (float) ($product->cost_price ?? 0),
                         'created_on' => $product->created_at?->toDateString(),
@@ -239,6 +236,17 @@ class HubController extends Controller
             'damaged_stock' => (int) $inventoryRows->sum('damaged'),
         ];
         $topSoldProducts = collect();
+        $topSoldChannelLabels = [
+            'online' => 'Online Orders',
+            'online_store' => 'Online Store',
+            'wholesale' => 'Wholesale',
+            'shopee' => 'Shopee',
+            'lazada' => 'Lazada',
+            'tiktok' => 'TikTok',
+            'walk_in' => 'Walk-In',
+            'fully_booked' => 'Fully Booked',
+            'event' => 'Event',
+        ];
         $slowReportSummary = [
             'slow' => 0,
             'non_moving' => 0,
@@ -292,17 +300,6 @@ class HubController extends Controller
                     default => $normalized ?: 'unknown',
                 };
             };
-            $reportChannelLabels = [
-                'online' => 'Online Orders',
-                'online_store' => 'Online Store',
-                'wholesale' => 'Wholesale',
-                'shopee' => 'Shopee',
-                'lazada' => 'Lazada',
-                'tiktok' => 'TikTok',
-                'walk_in' => 'Walk-In',
-                'fully_booked' => 'Fully Booked',
-                'event' => 'Event',
-            ];
             $topSalesQuery = SalesTransaction::query()
                 ->whereIn('store_hub_id', $scopeIds)
                 ->whereIn('status', ['completed', 'confirmed'])
@@ -327,36 +324,33 @@ class HubController extends Controller
                         continue;
                     }
 
-                    $rankingKey = $item->product_id.'|'.$channel;
-                    $topSalesTotals[$rankingKey] ??= [
-                        'product_id' => (int) $item->product_id,
-                        'channel' => $channel,
+                    $topSalesTotals[$item->product_id] ??= [
                         'units' => 0,
                         'amount' => 0.0,
+                        'channels' => array_fill_keys(array_keys($topSoldChannelLabels), 0),
                     ];
-                    $topSalesTotals[$rankingKey]['units'] += $quantity;
-                    $topSalesTotals[$rankingKey]['amount'] += (int) $item->quantity > 0
+                    if (! array_key_exists($channel, $topSalesTotals[$item->product_id]['channels'])) {
+                        $topSalesTotals[$item->product_id]['channels'][$channel] = 0;
+                    }
+                    $topSalesTotals[$item->product_id]['channels'][$channel] += $quantity;
+                    $topSalesTotals[$item->product_id]['units'] += $quantity;
+                    $topSalesTotals[$item->product_id]['amount'] += (int) $item->quantity > 0
                         ? (float) $item->line_total * $quantity / (int) $item->quantity
                         : 0.0;
                 }
             }
 
             $topSoldProducts = collect($topSalesTotals)
-                ->map(function (array $totals) use ($inventoryById, $reportChannelLabels) {
-                    $product = $inventoryById->get($totals['product_id']);
-                    $channel = $totals['channel'];
-                    $channelStock = $channel === 'walk_in'
-                        ? (int) $product['unallocated']
-                        : (int) ($product['channel_stock'][$channel] ?? $product['stock']);
+                ->map(function (array $totals, int|string $productId) use ($inventoryById) {
+                    $product = $inventoryById->get((int) $productId);
 
                     return [
                         'name' => $product['name'],
                         'item_id' => $product['item_id'],
-                        'channel' => $channel,
-                        'channel_label' => $reportChannelLabels[$channel] ?? str($channel)->headline()->toString(),
+                        'channel_sales' => $totals['channels'],
                         'qty_sold' => (int) $totals['units'],
                         'sales_amount' => round((float) $totals['amount'], 2),
-                        'stock' => $channelStock,
+                        'stock' => (int) $product['stock'],
                     ];
                 })
                 ->sortBy([
@@ -498,7 +492,7 @@ class HubController extends Controller
 
         return view('dashboard', compact(
             'dashboardHubs', 'hubId', 'fromDate', 'asOf', 'inventoryHealth', 'inventoryOverview',
-            'topSoldProducts', 'slowReportSummary', 'slowReportItems', 'slowStatus', 'slowSearch',
+            'topSoldProducts', 'topSoldChannelLabels', 'slowReportSummary', 'slowReportItems', 'slowStatus', 'slowSearch',
             'scopeName', 'pendingVerificationCount',
             'canViewNationalInventory', 'nationalInventoryHubId', 'isNationalInventoryDashboard'
         ));
