@@ -28,8 +28,22 @@
     .inventory-dashboard .product-value { color: #17345d; font-size: .8rem; font-weight: 800; text-align: right; white-space: nowrap; }
     .inventory-dashboard .product-meta { color: #64748b; font-size: .67rem; font-weight: 500; }
     .inventory-dashboard .empty-state { padding: 3rem 1rem; color: #64748b; font-size: .82rem; text-align: center; }
+    .inventory-dashboard .report-table { min-width: 760px; }
+    .inventory-dashboard .report-table thead th { color: #52627a; background: #f8fafc; font-size: .7rem; font-weight: 800; white-space: nowrap; }
+    .inventory-dashboard .report-table tbody td { color: #334155; font-size: .76rem; vertical-align: middle; }
+    .inventory-dashboard .report-table .report-product { color: #17345d; font-weight: 700; }
+    .inventory-dashboard .report-number { color: #17345d; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .inventory-dashboard .slow-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; }
+    .inventory-dashboard .slow-summary-card { min-width: 0; padding: .8rem; border: 1px solid var(--summary-border); border-radius: 9px; background: var(--summary-bg); }
+    .inventory-dashboard .slow-summary-label { color: #64748b; font-size: .62rem; font-weight: 800; text-transform: uppercase; }
+    .inventory-dashboard .slow-summary-value { margin-top: .2rem; color: #17345d; font-size: 1.15rem; font-weight: 850; font-variant-numeric: tabular-nums; }
+    .inventory-dashboard .slow-summary-help { color: #64748b; font-size: .63rem; }
+    .inventory-dashboard .slow-status-badge { display: inline-block; padding: .2rem .55rem; border-radius: 999px; font-size: .65rem; font-weight: 700; white-space: nowrap; }
+    .inventory-dashboard .slow-status-badge.slow { color: #854d0e; background: #fef3c7; }
+    .inventory-dashboard .slow-status-badge.non_moving { color: #9a3412; background: #ffedd5; }
+    .inventory-dashboard .slow-status-badge.dead { color: #991b1b; background: #fee2e2; }
     @media (max-width: 1199.98px) { .inventory-dashboard .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 767.98px) { .inventory-dashboard .metric-grid, .inventory-dashboard .health-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 767.98px) { .inventory-dashboard .metric-grid, .inventory-dashboard .health-grid, .inventory-dashboard .slow-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 479.98px) { .inventory-dashboard .metric-grid, .inventory-dashboard .health-grid { grid-template-columns: 1fr; } }
 </style>
 
@@ -118,24 +132,110 @@
         </div>
     </section>
 
-    <div class="row g-4">
-        <div class="col-xl-6"><section class="panel product-panel p-3 p-lg-4 h-100">
-            <h2 class="section-title mb-1"><i class="fa-solid fa-ranking-star text-warning me-2"></i>Top 10 Products</h2>
-            <p class="section-help mb-3">Products with the highest current good-stock quantity.</p>
-            @forelse($topInventoryProducts as $product)
-                <div class="product-row"><span class="rank">{{ $loop->iteration }}</span><div><div class="product-name">{{ $product['name'] }}</div><div class="product-code">Item {{ $product['item_id'] }}</div></div><div class="product-value">{{ number_format($product['stock']) }} units<div class="product-meta">{{ number_format($product['allocated']) }} allocated</div></div></div>
-            @empty<div class="empty-state">No active inventory products found.</div>@endforelse
-        </section></div>
+    @if($isNationalInventoryDashboard)
+        <div class="row g-4">
+            <div class="col-xl-6"><section class="panel product-panel p-3 p-lg-4 h-100">
+                <h2 class="section-title mb-1"><i class="fa-solid fa-ranking-star text-warning me-2"></i>Top 10 Products</h2>
+                <p class="section-help mb-3">Products with the highest current good-stock quantity.</p>
+                @forelse($topInventoryProducts as $product)
+                    <div class="product-row"><span class="rank">{{ $loop->iteration }}</span><div><div class="product-name">{{ $product['name'] }}</div><div class="product-code">Item {{ $product['item_id'] }}</div></div><div class="product-value">{{ number_format($product['stock']) }} units<div class="product-meta">{{ number_format($product['allocated']) }} allocated</div></div></div>
+                @empty<div class="empty-state">No active inventory products found.</div>@endforelse
+            </section></div>
 
-        <div class="col-xl-6"><section class="panel product-panel p-3 p-lg-4 h-100">
-            <h2 class="section-title mb-1"><i class="fa-solid fa-hourglass-half text-secondary me-2"></i>Slow-Moving Items</h2>
-            <p class="section-help mb-3">In-stock products with the lowest inventory movement from {{ $fromDate->format('M d, Y') }} to {{ $asOf->format('M d, Y') }}.</p>
-            @forelse($slowInventoryItems as $product)
-                <div class="product-row"><span class="rank">{{ $slowInventoryItems->firstItem() + $loop->index }}</span><div><div class="product-name">{{ $product['name'] }}</div><div class="product-code">Item {{ $product['item_id'] }}</div></div><div class="product-value">{{ number_format($product['movement_units']) }} moved<div class="product-meta">{{ number_format($product['stock']) }} in stock</div></div></div>
-            @empty<div class="empty-state">No in-stock products found.</div>@endforelse
-            @if($slowInventoryItems->hasPages())<div class="mt-3">{{ $slowInventoryItems->onEachSide(1)->links() }}</div>@endif
-        </section></div>
-    </div>
+            <div class="col-xl-6"><section class="panel product-panel p-3 p-lg-4 h-100">
+                <h2 class="section-title mb-1"><i class="fa-solid fa-hourglass-half text-secondary me-2"></i>Slow-Moving Items</h2>
+                <p class="section-help mb-3">In-stock products with the lowest inventory movement from {{ $fromDate->format('M d, Y') }} to {{ $asOf->format('M d, Y') }}.</p>
+                @forelse($slowInventoryItems as $product)
+                    <div class="product-row"><span class="rank">{{ $slowInventoryItems->firstItem() + $loop->index }}</span><div><div class="product-name">{{ $product['name'] }}</div><div class="product-code">Item {{ $product['item_id'] }}</div></div><div class="product-value">{{ number_format($product['movement_units']) }} moved<div class="product-meta">{{ number_format($product['stock']) }} in stock</div></div></div>
+                @empty<div class="empty-state">No in-stock products found.</div>@endforelse
+                @if($slowInventoryItems->hasPages())<div class="mt-3">{{ $slowInventoryItems->onEachSide(1)->links() }}</div>@endif
+            </section></div>
+        </div>
+    @else
+        <section class="panel p-3 p-lg-4 mb-4">
+            <div class="mb-3">
+                <h2 class="section-title mb-1"><i class="fa-solid fa-ranking-star text-warning me-2"></i>Top 10 Sold Items</h2>
+                <p class="section-help mb-0">Products with the highest quantity sold from {{ $fromDate->format('M d, Y') }} to {{ $asOf->format('M d, Y') }}.</p>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm report-table align-middle mb-0">
+                    <thead><tr><th>Rank</th><th>Product</th><th class="text-end">Qty sold</th><th class="text-end">Sales amount</th><th class="text-end">In stock</th></tr></thead>
+                    <tbody>
+                        @forelse($topSoldProducts as $product)
+                            <tr><td class="report-number">{{ $loop->iteration }}</td><td class="report-product">{{ $product['name'] }}</td><td class="text-end report-number">{{ number_format($product['qty_sold']) }}</td><td class="text-end report-number">₱{{ number_format($product['sales_amount'], 2) }}</td><td class="text-end">{{ number_format($product['stock']) }}</td></tr>
+                        @empty
+                            <tr><td colspan="5" class="empty-state">No sold products found in this date range.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        @php
+            $slowFilterParams = request()->except(['slow_status', 'slow_page', 'slow_export']);
+            $slowExportParams = request()->except(['slow_page', 'slow_export']);
+            $slowExportParams['slow_export'] = '1';
+            $slowStatusLabels = ['all' => 'All', 'slow' => 'Slow', 'non_moving' => 'Non-moving', 'dead' => 'Dead'];
+        @endphp
+        <section class="panel p-3 p-lg-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                <div>
+                    <h2 class="section-title mb-1"><i class="fa-solid fa-hourglass-half text-secondary me-2"></i>Slow-Moving Items</h2>
+                    <p class="section-help mb-0">In-stock products grouped by days since last sale.</p>
+                </div>
+                <span class="badge rounded-pill text-bg-primary">Stock aging report</span>
+            </div>
+
+            <div class="slow-summary mb-3">
+                <div class="slow-summary-card" style="--summary-border:#f3e8b3;--summary-bg:#fffbeb"><div class="slow-summary-label">Slow moving</div><div class="slow-summary-value">{{ number_format($slowReportSummary['slow']) }}</div><div class="slow-summary-help">No sale in 61–180 days</div></div>
+                <div class="slow-summary-card" style="--summary-border:#fed7aa;--summary-bg:#fff7ed"><div class="slow-summary-label">Non-moving</div><div class="slow-summary-value">{{ number_format($slowReportSummary['non_moving']) }}</div><div class="slow-summary-help">No sale in 181–365 days</div></div>
+                <div class="slow-summary-card" style="--summary-border:#fecaca;--summary-bg:#fef2f2"><div class="slow-summary-label">Dead stock</div><div class="slow-summary-value">{{ number_format($slowReportSummary['dead']) }}</div><div class="slow-summary-help">No sale in over 365 days</div></div>
+                <div class="slow-summary-card" style="--summary-border:#dbe4ef;--summary-bg:#f1f5f9"><div class="slow-summary-label">Tied-up value</div><div class="slow-summary-value">₱{{ number_format($slowReportSummary['tied_up_value'], 2) }}</div><div class="slow-summary-help">Stock × cost across these groups</div></div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <nav class="d-flex flex-wrap gap-1" aria-label="Slow item status filter">
+                    @foreach($slowStatusLabels as $statusKey => $statusLabel)
+                        <a class="btn btn-sm {{ $slowStatus === $statusKey ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('dashboard', array_merge($slowFilterParams, ['slow_status' => $statusKey])) }}">{{ $statusLabel }}@if($statusKey !== 'all') <span class="ms-1">{{ number_format($slowReportSummary[$statusKey]) }}</span>@endif</a>
+                    @endforeach
+                </nav>
+                <div class="d-flex flex-wrap gap-2">
+                    <form method="GET" action="{{ route('dashboard') }}" class="d-flex gap-2">
+                        @if($hubId !== null)<input type="hidden" name="hub_id" value="{{ $hubId }}">@endif
+                        <input type="hidden" name="inventory_scope" value="store">
+                        <input type="hidden" name="from" value="{{ $fromDate->toDateString() }}">
+                        <input type="hidden" name="to" value="{{ $asOf->toDateString() }}">
+                        <input type="hidden" name="slow_status" value="{{ $slowStatus }}">
+                        <input type="search" name="slow_search" value="{{ $slowSearch }}" class="form-control form-control-sm" placeholder="Search item" aria-label="Search slow-moving items">
+                        <button class="btn btn-sm btn-outline-primary" type="submit">Search</button>
+                    </form>
+                    <a class="btn btn-sm btn-outline-primary" href="{{ route('dashboard', $slowExportParams) }}"><i class="fa-solid fa-file-export me-1"></i>Export</a>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-sm report-table align-middle mb-0">
+                    <thead><tr><th>Product</th><th class="text-end">In stock</th><th class="text-end">Sold (90d)</th><th>Last sale</th><th class="text-end">Days idle</th><th class="text-end">Value</th><th>Status</th></tr></thead>
+                    <tbody>
+                        @forelse($slowReportItems as $product)
+                            <tr>
+                                <td class="report-product">{{ $product['name'] }}</td>
+                                <td class="text-end">{{ number_format($product['stock']) }}</td>
+                                <td class="text-end">{{ number_format($product['sold_90']) }}</td>
+                                <td>{{ $product['last_sale_on'] ? \Illuminate\Support\Carbon::parse($product['last_sale_on'])->format('M d, Y') : 'Never sold' }}</td>
+                                <td class="text-end report-number">{{ number_format($product['days_idle']) }}</td>
+                                <td class="text-end">₱{{ number_format($product['value'], 2) }}</td>
+                                <td><span class="slow-status-badge {{ $product['status'] }}">{{ str_replace('_', '-', ucfirst($product['status'])) }}</span></td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="7" class="empty-state">No in-stock items match this status and search.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            @if($slowReportItems->hasPages())<div class="mt-3">{{ $slowReportItems->onEachSide(1)->links() }}</div>@endif
+        </section>
+    @endif
 
     @if(auth()->user()?->role === 'admin')
         <section class="panel p-3 p-lg-4 mt-4"><div class="d-flex flex-wrap justify-content-between align-items-center gap-3"><div><h2 class="section-title mb-1"><i class="fa-solid fa-clipboard-check text-warning me-2"></i>Inventory Verification Queue</h2><p class="section-help mb-0">Records waiting for inventory staff to verify and deduct stock.</p></div><a href="{{ route('sales.pending') }}" class="btn btn-outline-warning btn-sm">Review {{ number_format($pendingVerificationCount) }} pending {{ \Illuminate\Support\Str::plural('record', $pendingVerificationCount) }}</a></div></section>

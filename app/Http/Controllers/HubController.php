@@ -2,20 +2,22 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\NationalProduct;
 use App\Models\InventoryTransaction;
+use App\Models\NationalProduct;
 use App\Models\PendingSale;
 use App\Models\Product;
 use App\Models\ProductFileRequest;
 use App\Models\ProductReplacement;
 use App\Models\SalesTransaction;
 use App\Models\StoreHub;
+use App\Models\TransactionItem;
 use App\Services\StockAllocationSales;
 use App\Support\KeywordSearch;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -79,6 +81,21 @@ class HubController extends Controller
         ];
     }
 
+    private function dashboardSoldQuantity(TransactionItem $item): int
+    {
+        $approvedReplacements = $item->replacements->where('status', 'approved');
+        $returnedQuantity = max(
+            (int) ($item->returned_quantity ?? 0),
+            (int) $item->inventoryReturns->sum('quantity')
+        );
+        $removedOriginalQuantity = max(
+            $returnedQuantity,
+            (int) $approvedReplacements->sum('quantity')
+        );
+
+        return max(0, (int) $item->quantity - $removedOriginalQuantity);
+    }
+
     public function dashboard($id)
     {
         $user = auth()->user();
@@ -121,6 +138,9 @@ class HubController extends Controller
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'inventory_scope' => ['nullable', Rule::in(['store', 'national'])],
             'slow_page' => ['nullable', 'integer', 'min:1'],
+            'slow_status' => ['nullable', Rule::in(['all', 'slow', 'non_moving', 'dead'])],
+            'slow_search' => ['nullable', 'string', 'max:255'],
+            'slow_export' => ['nullable', Rule::in(['1'])],
         ]);
 
         $endDateInput = $filters['to'] ?? $filters['date'] ?? now()->toDateString();
@@ -224,6 +244,8 @@ class HubController extends Controller
                         'allocated' => $allocated,
                         'unallocated' => max(0, (int) $product->stock - $allocated),
                         'damaged' => max(0, (int) $product->damaged_stock),
+                        'cost_price' => (float) ($product->cost_price ?? 0),
+                        'created_on' => $product->created_at?->toDateString(),
                         'movement_units' => (int) ($movement?->movement_units ?? 0),
                         'last_movement_on' => $movement?->last_movement_on,
                     ];
@@ -253,6 +275,223 @@ class HubController extends Controller
             ['path' => $request->url(), 'pageName' => 'slow_page']
         ))->withQueryString();
 
+        $topSoldProducts = collect();
+        $slowReportSummary = [
+            'slow' => 0,
+            'non_moving' => 0,
+            'dead' => 0,
+            'tied_up_value' => 0.0,
+        ];
+        $slowReportItems = new LengthAwarePaginator([], 0, 10, 1, [
+            'path' => $request->url(),
+            'pageName' => 'slow_page',
+        ]);
+        $slowStatus = $filters['slow_status'] ?? 'all';
+        $slowSearch = trim($filters['slow_search'] ?? '');
+
+        if (! $isNationalInventoryDashboard) {
+            $inventoryById = $inventoryRows->keyBy('id');
+            $productIds = $inventoryRows->pluck('id');
+            $salesRelations = [
+                'items.inventoryReturns',
+                'items.replacements.inventoryReturns',
+                'inventoryReturns',
+            ];
+            $reportChannels = $user?->role === 'sales_marketing_staff'
+                ? collect($user->sales_channels ?? [])
+                    ->map(fn ($channel) => strtolower(str_replace(['-', ' '], '_', (string) $channel)))
+                    ->unique()
+                    ->values()
+                    ->all()
+                : null;
+            $applyReportChannelFilter = function ($query, string $column) use ($reportChannels): void {
+                if ($reportChannels === null) {
+                    return;
+                }
+                if ($reportChannels === []) {
+                    $query->whereRaw('1 = 0');
+
+                    return;
+                }
+
+                $placeholders = implode(',', array_fill(0, count($reportChannels), '?'));
+                $query->whereRaw(
+                    "LOWER(REPLACE(REPLACE({$column}, '-', '_'), ' ', '_')) IN ({$placeholders})",
+                    $reportChannels
+                );
+            };
+            $topSalesQuery = SalesTransaction::query()
+                ->whereIn('store_hub_id', $scopeIds)
+                ->whereIn('status', ['completed', 'confirmed'])
+                ->whereBetween('order_date', $movementDateRange)
+                ->whereHas('items', fn ($query) => $query->whereIn('product_id', $productIds))
+                ->with($salesRelations);
+            $applyReportChannelFilter($topSalesQuery, 'sales_transactions.channel_type');
+            $topSales = $topSalesQuery->get();
+            $topSalesTotals = [];
+
+            foreach ($topSales as $sale) {
+                if (strtolower(str_replace(['-', ' '], '_', (string) $sale->channel_type)) === 'tiktok'
+                    && $sale->isTikTokFullyReturned()) {
+                    continue;
+                }
+
+                foreach ($sale->items as $item) {
+                    $product = $inventoryById->get((int) $item->product_id);
+                    $quantity = max(0, $this->dashboardSoldQuantity($item));
+                    if (! $product || $quantity === 0) {
+                        continue;
+                    }
+
+                    $topSalesTotals[$item->product_id] ??= ['units' => 0, 'amount' => 0.0];
+                    $topSalesTotals[$item->product_id]['units'] += $quantity;
+                    $topSalesTotals[$item->product_id]['amount'] += (int) $item->quantity > 0
+                        ? (float) $item->line_total * $quantity / (int) $item->quantity
+                        : 0.0;
+                }
+            }
+
+            $topSoldProducts = collect($topSalesTotals)
+                ->map(function (array $totals, int|string $productId) use ($inventoryById) {
+                    $product = $inventoryById->get((int) $productId);
+
+                    return [
+                        'name' => $product['name'],
+                        'item_id' => $product['item_id'],
+                        'qty_sold' => (int) $totals['units'],
+                        'sales_amount' => round((float) $totals['amount'], 2),
+                        'stock' => (int) $product['stock'],
+                    ];
+                })
+                ->sortBy([
+                    ['qty_sold', 'desc'],
+                    ['sales_amount', 'desc'],
+                    ['name', 'asc'],
+                ])
+                ->take(10)
+                ->values();
+
+            $ninetyDayFrom = $asOf->copy()->subDays(89)->toDateString();
+            $ninetyDaySalesQuery = SalesTransaction::query()
+                ->whereIn('store_hub_id', $scopeIds)
+                ->whereIn('status', ['completed', 'confirmed'])
+                ->whereBetween('order_date', [$ninetyDayFrom, $asOf->toDateString()])
+                ->whereHas('items', fn ($query) => $query->whereIn('product_id', $productIds))
+                ->with($salesRelations);
+            $applyReportChannelFilter($ninetyDaySalesQuery, 'sales_transactions.channel_type');
+            $ninetyDaySales = $ninetyDaySalesQuery->get();
+            $soldInNinetyDays = [];
+
+            foreach ($ninetyDaySales as $sale) {
+                if (strtolower(str_replace(['-', ' '], '_', (string) $sale->channel_type)) === 'tiktok'
+                    && $sale->isTikTokFullyReturned()) {
+                    continue;
+                }
+
+                foreach ($sale->items as $item) {
+                    if ($inventoryById->has((int) $item->product_id)) {
+                        $soldInNinetyDays[$item->product_id] = ($soldInNinetyDays[$item->product_id] ?? 0)
+                            + $this->dashboardSoldQuantity($item);
+                    }
+                }
+            }
+
+            $lastSaleDates = collect();
+            if ($productIds->isNotEmpty()) {
+                $lastSaleQuery = DB::table('transaction_items')
+                    ->join('sales_transactions', 'sales_transactions.id', '=', 'transaction_items.transaction_id')
+                    ->whereIn('sales_transactions.store_hub_id', $scopeIds)
+                    ->whereIn('sales_transactions.status', ['completed', 'confirmed'])
+                    ->whereIn('transaction_items.product_id', $productIds)
+                    ->whereDate('sales_transactions.order_date', '<=', $asOf->toDateString())
+                    ->select('transaction_items.product_id')
+                    ->selectRaw('MAX(sales_transactions.order_date) AS last_sale_on')
+                    ->groupBy('transaction_items.product_id');
+                $applyReportChannelFilter($lastSaleQuery, 'sales_transactions.channel_type');
+                $lastSaleDates = $lastSaleQuery->pluck('last_sale_on', 'transaction_items.product_id');
+            }
+
+            $slowRows = $inventoryRows
+                ->filter(fn (array $product) => $product['stock'] > 0)
+                ->map(function (array $product) use ($lastSaleDates, $soldInNinetyDays, $asOf) {
+                    $lastSaleOn = $lastSaleDates->get($product['id']);
+                    $idleSince = Carbon::parse($lastSaleOn ?: $product['created_on']);
+                    $daysIdle = $idleSince->greaterThan($asOf)
+                        ? 0
+                        : (int) $idleSince->diffInDays($asOf);
+                    $status = match (true) {
+                        $daysIdle > 365 => 'dead',
+                        $daysIdle >= 181 => 'non_moving',
+                        $daysIdle >= 61 => 'slow',
+                        default => null,
+                    };
+
+                    if ($status === null) {
+                        return null;
+                    }
+
+                    return [
+                        ...$product,
+                        'last_sale_on' => $lastSaleOn,
+                        'days_idle' => $daysIdle,
+                        'sold_90' => (int) ($soldInNinetyDays[$product['id']] ?? 0),
+                        'value' => round((int) $product['stock'] * (float) $product['cost_price'], 2),
+                        'status' => $status,
+                    ];
+                })
+                ->filter()
+                ->sortByDesc('days_idle')
+                ->values();
+
+            foreach (['slow', 'non_moving', 'dead'] as $status) {
+                $statusRows = $slowRows->where('status', $status);
+                $slowReportSummary[$status] = $statusRows->count();
+                $slowReportSummary['tied_up_value'] += $statusRows->sum('value');
+            }
+
+            $filteredSlowRows = $slowRows
+                ->when($slowStatus !== 'all', fn ($rows) => $rows->where('status', $slowStatus))
+                ->when($slowSearch !== '', function ($rows) use ($slowSearch) {
+                    $needle = mb_strtolower($slowSearch);
+
+                    return $rows->filter(fn (array $product) => str_contains(mb_strtolower($product['name']), $needle)
+                        || str_contains(mb_strtolower($product['item_id']), $needle));
+                })
+                ->values();
+
+            if (($filters['slow_export'] ?? null) === '1') {
+                return response()->streamDownload(function () use ($filteredSlowRows) {
+                    $stream = fopen('php://output', 'wb');
+                    fputcsv($stream, ['Product', 'In stock', 'Sold (90d)', 'Last sale', 'Days idle', 'Value', 'Status']);
+
+                    foreach ($filteredSlowRows as $product) {
+                        $name = preg_match('/^\s*[=+\-@]/u', $product['name'])
+                            ? "'".$product['name']
+                            : $product['name'];
+                        fputcsv($stream, [
+                            $name,
+                            $product['stock'],
+                            $product['sold_90'],
+                            $product['last_sale_on'] ?: 'Never sold',
+                            $product['days_idle'],
+                            number_format($product['value'], 2, '.', ''),
+                            str_replace('_', '-', ucfirst($product['status'])),
+                        ]);
+                    }
+
+                    fclose($stream);
+                }, 'slow-moving-items.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+            }
+
+            $slowReportItems = (new LengthAwarePaginator(
+                $filteredSlowRows->forPage(LengthAwarePaginator::resolveCurrentPage('slow_page'), 10)->values(),
+                $filteredSlowRows->count(),
+                10,
+                LengthAwarePaginator::resolveCurrentPage('slow_page'),
+                ['path' => $request->url(), 'pageName' => 'slow_page']
+            ))->withQueryString();
+        }
+
         $pendingVerificationCount = $user?->role === 'admin'
             ? PendingSale::whereIn('store_hub_id', $scopeIds)->where('status', 'pending')->count()
                 + ProductReplacement::where('status', 'pending')->whereHas('transaction', fn ($query) => $query->whereIn('store_hub_id', $scopeIds))->count()
@@ -263,7 +502,8 @@ class HubController extends Controller
 
         return view('dashboard', compact(
             'dashboardHubs', 'hubId', 'fromDate', 'asOf', 'inventoryHealth', 'inventoryOverview',
-            'topInventoryProducts', 'slowInventoryItems', 'scopeName', 'pendingVerificationCount',
+            'topInventoryProducts', 'slowInventoryItems', 'topSoldProducts', 'slowReportSummary',
+            'slowReportItems', 'slowStatus', 'slowSearch', 'scopeName', 'pendingVerificationCount',
             'canViewNationalInventory', 'nationalInventoryHubId', 'isNationalInventoryDashboard'
         ));
     }
@@ -653,17 +893,7 @@ class HubController extends Controller
             $units = collect();
             foreach ($sales as $sale) {
                 foreach ($sale->items as $item) {
-                    $approvedReplacements = $item->replacements->where('status', 'approved');
-                    $returnedQuantity = max(
-                        (int) ($item->returned_quantity ?? 0),
-                        (int) $item->inventoryReturns->sum('quantity')
-                    );
-                    $removedOriginalQuantity = max(
-                        $returnedQuantity,
-                        (int) $approvedReplacements->sum('quantity')
-                    );
-                    $originalRemaining = max(0, (int) $item->quantity - $removedOriginalQuantity);
-                    $units[$item->product_id] = ($units[$item->product_id] ?? 0) + $originalRemaining;
+                    $units[$item->product_id] = ($units[$item->product_id] ?? 0) + $this->dashboardSoldQuantity($item);
 
                     // A replacement fulfils units already sold on this order. It must not
                     // be counted as an additional sold item in the dashboard total.
