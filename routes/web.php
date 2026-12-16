@@ -155,7 +155,7 @@ Route::middleware(['auth', 'trusted-device', 'idle-timeout', 'password.changed']
     })->name('notifications.read');
 
     // Dashboard
-    Route::get('/dashboard', [HubController::class, 'index'])->middleware('can:access-dashboard')->name('dashboard');
+    Route::get('/dashboard', [HubController::class, 'inventoryIndex'])->middleware('can:access-dashboard')->name('dashboard');
     Route::get('/dashboard/inventory-alerts', [HubController::class, 'inventoryAlerts'])
         ->middleware('can:access-dashboard')
         ->name('dashboard.inventory-alerts');

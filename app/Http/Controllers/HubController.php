@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\NationalProduct;
+use App\Models\InventoryTransaction;
 use App\Models\PendingSale;
 use App\Models\Product;
 use App\Models\ProductFileRequest;
@@ -103,6 +104,168 @@ class HubController extends Controller
             ->first();
 
         return view('hubs.dashboard', compact('hub', 'totalProducts', 'totalSales', 'pendingSalesCount', 'latestImport'));
+    }
+
+    public function inventoryIndex(Request $request)
+    {
+        $user = $request->user();
+        $hubsQuery = StoreHub::query()->where('status', 'active');
+        if ($user && ! in_array($user->role, ['admin', 'inventory_staff'], true)) {
+            $hubsQuery->whereIn('id', $user->accessibleStoreHubIds());
+        }
+
+        $filters = $request->validate([
+            'hub_id' => ['nullable', 'integer'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+            'inventory_scope' => ['nullable', Rule::in(['store', 'national'])],
+            'slow_page' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $endDateInput = $filters['to'] ?? $filters['date'] ?? now()->toDateString();
+        if (isset($filters['from']) && $filters['from'] > $endDateInput) {
+            throw ValidationException::withMessages([
+                'from' => 'The from date must be on or before the to date.',
+            ]);
+        }
+
+        $dashboardHubs = $hubsQuery->orderBy('name')->get();
+        $hubId = $filters['hub_id'] ?? null;
+        if (! $request->has('hub_id') && $user && $user->role !== 'admin') {
+            $designatedHubId = (int) $user->hub_id;
+            if ($dashboardHubs->contains('id', $designatedHubId)) {
+                $hubId = $designatedHubId;
+            }
+        }
+        if ($hubId) {
+            abort_unless($dashboardHubs->contains('id', (int) $hubId), 403);
+        } elseif ($dashboardHubs->count() === 1) {
+            $hubId = (int) $dashboardHubs->first()->id;
+        }
+
+        $scopeIds = $hubId ? [(int) $hubId] : $dashboardHubs->modelKeys();
+        $canViewNationalInventory = in_array($user?->role, ['admin', 'inventory_staff'], true);
+        $nationalInventoryHubQuery = StoreHub::query()
+            ->where('status', 'active')
+            ->where('is_head_office', true)
+            ->orderBy('name');
+        if ($user?->role === 'inventory_staff') {
+            $nationalInventoryHubQuery->whereKey($user->hub_id);
+        }
+        $nationalInventoryHubId = $canViewNationalInventory ? $nationalInventoryHubQuery->value('id') : null;
+        $canViewNationalInventory = $canViewNationalInventory && $nationalInventoryHubId !== null;
+        $isNationalInventoryDashboard = ($filters['inventory_scope'] ?? 'store') === 'national';
+        abort_unless(! $isNationalInventoryDashboard || $canViewNationalInventory, 403);
+
+        $asOf = Carbon::parse($filters['to'] ?? $filters['date'] ?? now()->toDateString())->startOfDay();
+        $fromDate = Carbon::parse($filters['from'] ?? $asOf->copy()->startOfMonth())->startOfDay();
+
+        [$inventoryHealthQuery, $alertStockExpression] = $this->inventoryHealthQuery($scopeIds, null);
+        $inventoryHealth = $this->inventoryHealthCounts($inventoryHealthQuery, $alertStockExpression);
+        if ($isNationalInventoryDashboard) {
+            $inventoryHealth = $this->inventoryHealthCounts(
+                NationalProduct::query()->where('status', 'active'),
+                'stock'
+            );
+        }
+
+        $movementDateRange = [$fromDate->toDateString(), $asOf->toDateString()];
+        if ($isNationalInventoryDashboard) {
+            $movementTotals = InventoryTransaction::query()
+                ->whereNotNull('national_product_id')
+                ->whereBetween('occurred_on', $movementDateRange)
+                ->selectRaw('national_product_id AS inventory_product_id, SUM(quantity) AS movement_units, MAX(occurred_on) AS last_movement_on')
+                ->groupBy('national_product_id')
+                ->get()
+                ->keyBy('inventory_product_id');
+
+            $inventoryRows = NationalProduct::query()->where('status', 'active')->get()
+                ->map(function (NationalProduct $product) use ($movementTotals) {
+                    $movement = $movementTotals->get($product->id);
+
+                    return [
+                        'id' => $product->id,
+                        'name' => $product->name ?: $product->item_id,
+                        'item_id' => $product->item_id,
+                        'stock' => max(0, (int) $product->stock),
+                        'allocated' => 0,
+                        'unallocated' => max(0, (int) $product->stock),
+                        'damaged' => max(0, (int) $product->damaged_stock),
+                        'movement_units' => (int) ($movement?->movement_units ?? 0),
+                        'last_movement_on' => $movement?->last_movement_on,
+                    ];
+                });
+        } else {
+            $movementTotals = InventoryTransaction::query()
+                ->whereIn('store_hub_id', $scopeIds)
+                ->whereNotNull('product_id')
+                ->whereBetween('occurred_on', $movementDateRange)
+                ->selectRaw('product_id AS inventory_product_id, SUM(quantity) AS movement_units, MAX(occurred_on) AS last_movement_on')
+                ->groupBy('product_id')
+                ->get()
+                ->keyBy('inventory_product_id');
+            $allocationChannels = ['online', 'online_store', 'wholesale', 'shopee', 'lazada', 'tiktok'];
+            $inventoryRows = Product::query()
+                ->with('stockAllocation')
+                ->whereIn('store_hub_id', $scopeIds)
+                ->where('status', 'active')
+                ->get()
+                ->map(function (Product $product) use ($movementTotals, $allocationChannels) {
+                    $allocated = collect($allocationChannels)
+                        ->sum(fn (string $channel) => max(0, (int) ($product->stockAllocation?->{$channel} ?? 0)));
+                    $movement = $movementTotals->get($product->id);
+
+                    return [
+                        'id' => $product->id,
+                        'name' => $product->name ?: $product->item_id,
+                        'item_id' => $product->item_id,
+                        'stock' => max(0, (int) $product->stock),
+                        'allocated' => $allocated,
+                        'unallocated' => max(0, (int) $product->stock - $allocated),
+                        'damaged' => max(0, (int) $product->damaged_stock),
+                        'movement_units' => (int) ($movement?->movement_units ?? 0),
+                        'last_movement_on' => $movement?->last_movement_on,
+                    ];
+                });
+        }
+
+        $inventoryOverview = [
+            'products' => $inventoryRows->count(),
+            'good_stock' => (int) $inventoryRows->sum('stock'),
+            'allocated_stock' => (int) $inventoryRows->sum('allocated'),
+            'unallocated_stock' => (int) $inventoryRows->sum('unallocated'),
+            'damaged_stock' => (int) $inventoryRows->sum('damaged'),
+        ];
+        $topInventoryProducts = $inventoryRows
+            ->sortByDesc(fn (array $product) => [$product['stock'], $product['movement_units'], -$product['id']])
+            ->take(10)
+            ->values();
+        $slowInventoryItems = $inventoryRows
+            ->filter(fn (array $product) => $product['stock'] > 0)
+            ->sortBy(fn (array $product) => [$product['movement_units'], $product['last_movement_on'] ?: '0000-00-00', $product['id']])
+            ->values();
+        $slowInventoryItems = (new LengthAwarePaginator(
+            $slowInventoryItems->forPage(LengthAwarePaginator::resolveCurrentPage('slow_page'), 10)->values(),
+            $slowInventoryItems->count(),
+            10,
+            LengthAwarePaginator::resolveCurrentPage('slow_page'),
+            ['path' => $request->url(), 'pageName' => 'slow_page']
+        ))->withQueryString();
+
+        $pendingVerificationCount = $user?->role === 'admin'
+            ? PendingSale::whereIn('store_hub_id', $scopeIds)->where('status', 'pending')->count()
+                + ProductReplacement::where('status', 'pending')->whereHas('transaction', fn ($query) => $query->whereIn('store_hub_id', $scopeIds))->count()
+            : 0;
+        $scopeName = $isNationalInventoryDashboard
+            ? 'National Inventory'
+            : ($hubId ? $dashboardHubs->firstWhere('id', (int) $hubId)?->name : 'All accessible stores');
+
+        return view('dashboard', compact(
+            'dashboardHubs', 'hubId', 'fromDate', 'asOf', 'inventoryHealth', 'inventoryOverview',
+            'topInventoryProducts', 'slowInventoryItems', 'scopeName', 'pendingVerificationCount',
+            'canViewNationalInventory', 'nationalInventoryHubId', 'isNationalInventoryDashboard'
+        ));
     }
 
     public function index(Request $request)
@@ -590,6 +753,7 @@ class HubController extends Controller
                 'stock'
             );
         }
+
         $pendingVerificationCount = $user?->role === 'admin'
             ? PendingSale::whereIn('store_hub_id', $scopeIds)->where('status', 'pending')->count()
                 + ProductReplacement::where('status', 'pending')->whereHas('transaction', fn ($query) => $query->whereIn('store_hub_id', $scopeIds))->count()
