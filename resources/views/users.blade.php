@@ -174,7 +174,7 @@
                     <div class="edit-section mb-3">
                         <div class="edit-section-title"><i class="bi bi-diagram-3"></i>Access &amp; Assignment</div>
                         <div class="row g-3">
-                            <div class="col-md-6">
+                            <div class="col-md-6" id="create_hub_group">
                                 <label for="create_hub" class="form-label">Assigned Store Hub</label>
                                 <select id="create_hub" name="hub_id" class="form-select" required>
                                     <option value="" disabled @selected(!old('hub_id'))>Select a store hub</option>
@@ -292,9 +292,10 @@
                     <div class="edit-section mb-3">
                         <div class="edit-section-title"><i class="bi bi-shield-check"></i>Access &amp; Assignment</div>
                         <div class="row g-3">
-                            <div class="col-md-6">
+                            <div class="col-md-6" id="edit_hub_group">
                                 <label for="edit_hub" class="form-label">Assigned Store Hub</label>
                                 <select name="hub_id" id="edit_hub" class="form-select" required>
+                                    <option value="">Select a store hub</option>
                                     @foreach($hubs as $hub)
                                         <option value="{{ $hub->id }}" data-head-office="{{ $hub->is_head_office ? 'true' : 'false' }}">{{ $hub->name }}</option>
                                     @endforeach
@@ -391,6 +392,7 @@
             new bootstrap.Modal(document.getElementById('registerStaffModal')).show();
             toggleChannelPanel(document.getElementById('create_role'), document.getElementById('create_channels_panel'));
             toggleAdditionalHubsPanel(document.getElementById('create_role'), document.getElementById('create_additional_hubs_panel'));
+            togglePrimaryHubAssignment('create');
             syncAdditionalHubOptions('create');
         });
         @endif
@@ -434,6 +436,7 @@
                     filterAssignmentBranches('edit', '');
                     toggleChannelPanel(document.getElementById('edit_role'), document.getElementById('edit_channels_panel'));
                     toggleAdditionalHubsPanel(document.getElementById('edit_role'), document.getElementById('edit_additional_hubs_panel'));
+                    togglePrimaryHubAssignment('edit');
                     syncAdditionalHubOptions('edit');
                     document.getElementById('editStaffForm').action = `/users/${id}`;
                     document.getElementById('editErrorAlert').style.display = 'none'; // Hide old errors
@@ -485,6 +488,11 @@
             const hubSelect = document.getElementById(`${formType}_hub`);
             if (!roleSelect || !hubSelect) return;
 
+            if (roleSelect.value === 'admin') {
+                hubSelect.value = '';
+                return;
+            }
+
             const excludeHeadOffice = roleSelect.value === 'sales_associate';
             let selectedOptionAllowed = false;
             Array.from(hubSelect.options).forEach((option) => {
@@ -499,6 +507,23 @@
                     option.value && !option.disabled
                 );
                 hubSelect.value = firstAllowedOption?.value || '';
+            }
+        }
+
+        function togglePrimaryHubAssignment(formType) {
+            const roleSelect = document.getElementById(`${formType}_role`);
+            const hubGroup = document.getElementById(`${formType}_hub_group`);
+            const hubSelect = document.getElementById(`${formType}_hub`);
+            if (!roleSelect || !hubGroup || !hubSelect) return;
+
+            const isAdmin = roleSelect.value === 'admin';
+            hubGroup.hidden = isAdmin;
+            hubSelect.disabled = isAdmin;
+            hubSelect.required = !isAdmin;
+            if (isAdmin) {
+                hubSelect.value = '';
+            } else {
+                filterPrimaryHubOptions(formType);
             }
         }
 
@@ -538,7 +563,7 @@
                     : document.getElementById('edit_channels_panel');
                 toggleChannelPanel(this, panel);
                 const formType = this.id === 'create_role' ? 'create' : 'edit';
-                filterPrimaryHubOptions(formType);
+                togglePrimaryHubAssignment(formType);
                 toggleAdditionalHubsPanel(this, document.getElementById(`${formType}_additional_hubs_panel`));
                 syncAdditionalHubOptions(formType);
             });
@@ -553,8 +578,7 @@
         });
 
         ['create', 'edit'].forEach((formType) => {
-            filterPrimaryHubOptions(formType);
-            document.getElementById(`${formType}_role`)?.addEventListener('change', () => filterPrimaryHubOptions(formType));
+            togglePrimaryHubAssignment(formType);
             document.getElementById(`${formType}_hub`)?.addEventListener('change', () => syncAdditionalHubOptions(formType));
             syncAdditionalHubOptions(formType);
         });

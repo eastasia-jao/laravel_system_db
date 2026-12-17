@@ -32,6 +32,7 @@ class UserController extends Controller
         if ($request->input('role') === 'sales_associate') {
             $hubRule->where('is_head_office', 0);
         }
+        $isAdminRole = $request->input('role') === 'admin';
 
         $request->validate([
             'employee_id' => 'required|string|max:10|unique:users,employee_id',
@@ -41,15 +42,15 @@ class UserController extends Controller
             'mobile_number' => 'required|string|max:30',
             'password' => ['required', 'confirmed', Password::min(8)->letters()->mixedCase()->numbers()->symbols()],
             'role' => ['required', Rule::in(array_keys(User::BUILT_IN_ROLES))],
-            'hub_id' => ['required', $hubRule],
-            'additional_hub_ids' => ['nullable', 'array'],
+            'hub_id' => [$isAdminRole ? 'prohibited' : 'required', 'nullable', $hubRule],
+            'additional_hub_ids' => ['nullable', 'array', Rule::prohibitedIf($isAdminRole)],
             'additional_hub_ids.*' => [
                 'integer',
                 'distinct',
                 Rule::exists('store_hubs', 'id')->where('status', 'active')->where('is_head_office', 0),
                 'different:hub_id',
             ],
-            'sales_channels' => ['nullable', 'array'],
+            'sales_channels' => ['nullable', 'array', Rule::prohibitedIf($isAdminRole)],
             'sales_channels.*' => [Rule::in($request->input('role') === 'sales_marketing_staff'
                 ? ['shopee', 'lazada', 'online', 'online_store', 'walk_in', 'wholesale', 'tiktok', 'fully_booked']
                 : ['shopee', 'lazada', 'online', 'online_store', 'walk_in', 'wholesale', 'tiktok'])],
@@ -63,7 +64,7 @@ class UserController extends Controller
                 'password' => Hash::make($request->password),
                 'must_change_password' => true,
                 'employee_id' => $request->employee_id,
-                'hub_id' => $request->hub_id,
+                'hub_id' => $request->role === 'admin' ? null : $request->hub_id,
                 'role' => $request->role,
                 'sales_channels' => in_array($request->role, ['inventory_staff', 'sales_marketing_staff'], true)
                     ? $request->input('sales_channels', [])
@@ -131,6 +132,7 @@ class UserController extends Controller
         if ($request->input('role') === 'sales_associate') {
             $hubRule->where('is_head_office', 0);
         }
+        $isAdminRole = $request->input('role') === 'admin';
 
         $rules = [
             'first_name' => 'nullable|string|max:100|required_without:name',
@@ -143,15 +145,15 @@ class UserController extends Controller
             'password' => ['prohibited'],
             'password_confirmation' => ['prohibited'],
             'role' => ['required', Rule::in(array_keys(User::BUILT_IN_ROLES))],
-            'hub_id' => ['required', $hubRule],
-            'additional_hub_ids' => ['nullable', 'array'],
+            'hub_id' => [$isAdminRole ? 'prohibited' : 'required', 'nullable', $hubRule],
+            'additional_hub_ids' => ['nullable', 'array', Rule::prohibitedIf($isAdminRole)],
             'additional_hub_ids.*' => [
                 'integer',
                 'distinct',
                 Rule::exists('store_hubs', 'id')->where('status', 'active')->where('is_head_office', 0),
                 'different:hub_id',
             ],
-            'sales_channels' => ['nullable', 'array'],
+            'sales_channels' => ['nullable', 'array', Rule::prohibitedIf($isAdminRole)],
             'sales_channels.*' => [Rule::in($request->input('role') === 'sales_marketing_staff'
                 ? ['shopee', 'lazada', 'online', 'online_store', 'walk_in', 'wholesale', 'tiktok', 'fully_booked']
                 : ['shopee', 'lazada', 'online', 'online_store', 'walk_in', 'wholesale', 'tiktok'])],
@@ -171,7 +173,7 @@ class UserController extends Controller
             $user->username = $request->employee_id;
         }
         $user->mobile_number = $request->mobile_number;
-        $user->hub_id = $request->hub_id;
+        $user->hub_id = $request->role === 'admin' ? null : $request->hub_id;
         $user->role = $request->role;
         $user->sales_channels = in_array($request->role, ['inventory_staff', 'sales_marketing_staff'], true)
             ? $request->input('sales_channels', [])

@@ -62,14 +62,12 @@ class UserSalesChannelTest extends TestCase
     public function test_employee_id_is_stored_in_uppercase_when_registering_staff(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $hub = StoreHub::create(['name' => 'Head Office', 'code' => 'HO', 'status' => 'active']);
 
         $this->actingAs($admin)->post(route('users.store'), [
             'employee_id' => 'ac01',
             'first_name' => 'Jao',
             'last_name' => 'Lacatan',
             'mobile_number' => '09123456789',
-            'hub_id' => $hub->id,
             'role' => 'admin',
             'password' => 'StrongPass1!',
             'password_confirmation' => 'StrongPass1!',
@@ -77,6 +75,7 @@ class UserSalesChannelTest extends TestCase
 
         $staff = User::where('employee_id', 'AC01')->sole();
         $this->assertSame('AC01', $staff->username);
+        $this->assertNull($staff->hub_id);
 
         $this->get(route('users.index'))
             ->assertOk()
