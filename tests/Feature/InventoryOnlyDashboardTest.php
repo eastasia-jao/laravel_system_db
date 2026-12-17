@@ -62,6 +62,8 @@ class InventoryOnlyDashboardTest extends TestCase
         ]));
 
         $response->assertOk()
+            ->assertSee('<title>Dashboard | Art Caravan Inventory</title>', false)
+            ->assertSee('rel="manifest"', false)
             ->assertSee('Inventory Dashboard')
             ->assertSee('Good stock')
             ->assertSee('Allocated stock')

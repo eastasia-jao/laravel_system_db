@@ -1,0 +1,18 @@
+{
+  "name": "Art Caravan Inventory",
+  "short_name": "Art Caravan Inventory",
+  "description": "Art Caravan inventory management",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#e0e7ff",
+  "theme_color": "#3b82f6",
+  "icons": [
+    {
+      "src": "/favicon.svg?v=art-caravan",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
