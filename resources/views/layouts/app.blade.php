@@ -4,6 +4,7 @@
     @php
         $pageTitles = [
             'dashboard' => 'Dashboard',
+            'marketing.dashboard' => 'Marketing Dashboard',
             'products.index' => 'Products',
             'national-inventory.index' => 'National Inventory',
             'catalog.index' => 'Shared Product Catalog',
@@ -88,7 +89,7 @@
 
     <nav class="mobile-action-bar" aria-label="Primary mobile navigation">
         @can('access-dashboard')
-        <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i><span>Dashboard</span></a>
+        <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard', 'marketing.dashboard') ? 'active' : '' }}"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i><span>Dashboard</span></a>
         @endcan
         @can('view-products')
         <a href="{{ route('products.index') }}" class="{{ request()->routeIs('products.*') ? 'active' : '' }}"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i><span>Products</span></a>

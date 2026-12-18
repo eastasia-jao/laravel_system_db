@@ -125,6 +125,9 @@ class HubController extends Controller
     public function inventoryIndex(Request $request)
     {
         $user = $request->user();
+        if ($user?->role === 'sales_marketing_staff') {
+            return redirect()->route('marketing.dashboard', $request->only(['channel', 'from', 'to']));
+        }
         $hubsQuery = StoreHub::query()->where('status', 'active');
         if ($user && ! in_array($user->role, ['admin', 'inventory_staff'], true)) {
             $hubsQuery->whereIn('id', $user->accessibleStoreHubIds());

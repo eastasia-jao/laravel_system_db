@@ -123,7 +123,7 @@
     <ul class="nav nav-pills flex-column mb-auto gap-1">
         @can('access-dashboard')
         <li class="nav-item">
-            <a href="{{ route('dashboard') }}" class="nav-link {{ request()->routeIs('dashboard') ? 'active-link text-primary fw-semibold' : 'text-secondary' }} d-flex align-items-center gap-3 py-2 px-3 rounded-3">
+            <a href="{{ route('dashboard') }}" class="nav-link {{ request()->routeIs('dashboard', 'marketing.dashboard') ? 'active-link text-primary fw-semibold' : 'text-secondary' }} d-flex align-items-center gap-3 py-2 px-3 rounded-3">
                 <i class="fa-solid fa-chart-pie"></i> Dashboard
             </a>
         </li>

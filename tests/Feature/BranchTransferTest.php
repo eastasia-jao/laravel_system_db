@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\DocumentationBranch;
 use App\Models\InventoryTransaction;
 use App\Models\Product;
 use App\Models\ProductStockAllocation;
@@ -118,172 +119,118 @@ class BranchTransferTest extends TestCase
             ->assertSee('BRANCH to HO');
     }
 
-    public function test_ho_transfer_defaults_follow_head_office_mode(): void
+    public function test_ho_to_branch_transfer_deducts_only_head_office_stock_and_records_a_documentation_branch(): void
     {
-        [$source, $target, $product, $receiving, $ho] = $this->fixtures();
-        $url = route('inventory-transactions.transfer.ho-to-branch.create', ['hub_id' => $source->id]);
-        $form = $this->get($url)->assertOk()
-            ->assertSee('class="page-hero mb-3"', false)
-            ->assertDontSee('Transfer Type')
-            ->assertSee('name="transfer_direction" value="ho_to_branch"', false)
-            ->assertViewHas('hubId', $ho->id)
-            ->assertViewHas('transferSourceHubs', fn ($hubs) => $hubs->modelKeys() === [$ho->id])
-            ->assertViewHas('allHubs', fn ($hubs) => ! $hubs->contains('id', $ho->id))
-            ->assertViewHas('transferReference', fn ($reference) => preg_match('/^TRF-HO-\d{8}-\d{6}-[A-F0-9]{6}$/', $reference) === 1)
-            ->assertSee('name="reference"', false)
-            ->assertSee('readonly', false);
-        $transferReference = $form->viewData('transferReference');
-
-        $ho->update(['is_head_office' => false]);
-        $source->update(['is_head_office' => true]);
-        $this->get($url)->assertOk()
-            ->assertViewHas('hubId', $source->id)
-            ->assertViewHas('transferSourceHubs', fn ($hubs) => $hubs->modelKeys() === [$source->id])
-            ->assertViewHas('products', fn ($products) => $products->contains('id', $product->id));
-
-        $payload = array_replace($this->payload($source, $target, $product), ['type' => 'stock_transfer']);
-        $payload['reference'] = $transferReference;
-        $response = $this->post(route('inventory-transactions.store'), $payload)
-            ->assertSessionHasNoErrors();
-        $savedTransfer = InventoryTransaction::where('type', 'stock_transfer')->firstOrFail();
-        $this->assertMatchesRegularExpression('/^TRF-A-\d{8}-\d{6}-[A-F0-9]{6}$/', $savedTransfer->reference);
-        $popupUrl = route('inventory-transactions.index', [
-            'hub_id' => $source->id,
-            'stock_transfer_saved' => 1,
-            'reference' => $savedTransfer->reference,
-        ]);
-        $response->assertRedirect($popupUrl);
-        $this->get($popupUrl)
-            ->assertOk()
-            ->assertSee('id="stock-transfer-success-popup"', false)
-            ->assertSee($savedTransfer->reference)
-            ->assertSee('.branch-transfer-success-popup', false)
-            ->assertSee('Source Hub')
-            ->assertSee('Destination Hub')
-            ->assertDontSee('<strong>Transfer</strong>', false);
-        $this->assertEquals(7, $product->fresh()->stock);
-        $this->assertEquals(5, $receiving->fresh()->stock);
-
-        $source->update(['is_head_office' => false]);
-        $this->get($url)->assertOk()->assertViewHas('hubId', null)
-            ->assertSee('Enable Head Office Mode for an active store first');
-        $this->post(route('inventory-transactions.store'), $payload)->assertSessionHasErrors('store_hub_id');
-        $this->assertEquals(7, $product->fresh()->stock);
-    }
-
-    public function test_stock_transfer_can_move_stock_from_branch_to_head_office(): void
-    {
-        [$source, , $product, , $ho] = $this->fixtures();
-        $headOfficeProduct = Product::create([
-            'name' => 'Transfer Test Product',
-            'item_id' => 'TRANSFER-1',
-            'store_hub_id' => $ho->id,
-            'stock' => 4,
+        [, , , $legacyTargetProduct, $headOffice] = $this->fixtures();
+        $documentationBranch = DocumentationBranch::create([
+            'name' => 'Documentation Branch',
+            'code' => 'DOC-BR',
             'status' => 'active',
         ]);
-
-        $form = $this->get(route('inventory-transactions.transfer.branch-to-ho.create', [
-            'hub_id' => $source->id,
-        ]))->assertOk()
-            ->assertSee('class="page-hero mb-3"', false)
-            ->assertDontSee('Transfer Type')
-            ->assertSee('name="transfer_direction" value="branch_to_ho"', false)
-            ->assertSee('Source Branch')
-            ->assertSee('Target Head Office')
-            ->assertViewHas('hubId', $source->id)
-            ->assertViewHas('transferDirection', 'branch_to_ho')
-            ->assertViewHas('transferSourceHubs', fn ($hubs) => $hubs->count() === 2 && $hubs->contains('id', $source->id))
-            ->assertViewHas('allHubs', fn ($hubs) => $hubs->modelKeys() === [$ho->id])
-            ->assertViewHas('products', fn ($products) => $products->contains('id', $product->id));
-
-        $response = $this->post(route('inventory-transactions.store'), [
-            'type' => 'stock_transfer',
-            'transfer_direction' => 'branch_to_ho',
-            'store_hub_id' => $source->id,
-            'target_hub_id' => $ho->id,
-            'occurred_on' => '2026-09-30',
-            'reference' => $form->viewData('transferReference'),
-            'items' => [['product_id' => $product->id, 'quantity' => 3]],
-        ])->assertSessionHasNoErrors();
-
-        $transfer = InventoryTransaction::where('type', 'stock_transfer')->firstOrFail();
-        $this->assertSame($source->id, $transfer->source_hub_id);
-        $this->assertSame($ho->id, $transfer->target_hub_id);
-        $this->assertNotNull($transfer->transfer_batch_id);
-        $this->assertSame(7, $product->fresh()->stock);
-        $this->assertSame(7, $headOfficeProduct->fresh()->stock);
-        $this->get(route('inventory-transactions.product-worksheet', [
-            'hub_id' => $source->id,
-            'type' => 'stock_transfer',
-        ]))->assertOk()
-            ->assertHeader(
-                'Content-Disposition',
-                'attachment; filename="A_Download_StockTrf_B2HO_'.now()->format('Ymd_His').'.xlsx"'
-            );
-
-        $logsUrl = route('inventory-transactions.index', [
-            'hub_id' => $source->id,
-            'stock_transfer_saved' => 1,
-            'reference' => $transfer->reference,
-        ]);
-        $response->assertRedirect($logsUrl);
-        $this->get(route('inventory-transactions.index', ['hub_id' => $source->id, 'type' => 'stock_transfer']))
-            ->assertOk()
-            ->assertSee('Stock Transfer (BRANCH to HO)');
-    }
-
-    public function test_ho_transfer_shows_and_enforces_only_unallocated_physical_stock(): void
-    {
-        [, $target, , $targetProduct, $headOffice] = $this->fixtures();
         $headOfficeProduct = Product::create([
             'name' => 'Transfer Test Product',
             'item_id' => 'TRANSFER-1',
             'store_hub_id' => $headOffice->id,
             'stock' => 50,
+            'damaged_stock' => 4,
             'status' => 'active',
         ]);
         ProductStockAllocation::create([
             'product_id' => $headOfficeProduct->id,
             'online' => 15,
             'wholesale' => 5,
-            'shopee' => 0,
-            'lazada' => 0,
-            'tiktok' => 0,
         ]);
 
         $form = $this->get(route('inventory-transactions.transfer.ho-to-branch.create', [
             'hub_id' => $headOffice->id,
         ]))->assertOk()
+            ->assertSee('Target Documentation Branch')
+            ->assertSee($documentationBranch->name)
             ->assertSee('(available physical stock: 30)')
-            ->assertDontSee('(stock: 50)');
-        $this->getJson(route('hub.products.search.ajax', [
-            'hubId' => $headOffice->id,
-            'q' => 'TRANSFER-1',
-            'active_only' => 1,
-            'stock_channel' => 'walk_in',
-        ]))->assertOk()
-            ->assertJsonPath('0.channel_available_stock', 30);
+            ->assertViewHas('allHubs', fn ($hubs) => $hubs->modelKeys() === [$headOffice->id]);
 
         $payload = [
             'type' => 'stock_transfer',
             'transfer_direction' => 'ho_to_branch',
             'store_hub_id' => $headOffice->id,
-            'target_hub_id' => $target->id,
+            'target_documentation_branch_id' => $documentationBranch->id,
             'occurred_on' => '2026-10-27',
             'reference' => $form->viewData('transferReference'),
             'items' => [['product_id' => $headOfficeProduct->id, 'quantity' => 31]],
         ];
-        $this->post(route('inventory-transactions.store'), $payload)
-            ->assertSessionHasErrors('items');
+        $this->post(route('inventory-transactions.store'), $payload)->assertSessionHasErrors('items');
         $this->assertSame(50, $headOfficeProduct->fresh()->stock);
-        $this->assertSame(2, $targetProduct->fresh()->stock);
 
         $payload['items'][0]['quantity'] = 30;
-        $this->post(route('inventory-transactions.store'), $payload)
-            ->assertSessionHasNoErrors();
+        $this->post(route('inventory-transactions.store'), $payload)->assertSessionHasNoErrors();
+
+        $transfer = InventoryTransaction::where('type', 'stock_transfer')->sole();
         $this->assertSame(20, $headOfficeProduct->fresh()->stock);
-        $this->assertSame(32, $targetProduct->fresh()->stock);
-        $this->assertSame(20, $headOfficeProduct->fresh()->stockAllocation->online + $headOfficeProduct->fresh()->stockAllocation->wholesale);
+        $this->assertSame(4, $headOfficeProduct->fresh()->damaged_stock);
+        $this->assertSame(2, $legacyTargetProduct->fresh()->stock);
+        $this->assertSame($headOffice->id, $transfer->source_hub_id);
+        $this->assertNull($transfer->target_hub_id);
+        $this->assertSame($documentationBranch->id, $transfer->target_documentation_branch_id);
+    }
+
+    public function test_branch_to_ho_document_records_good_and_damaged_receipts_in_head_office_only(): void
+    {
+        [, , , , $headOffice] = $this->fixtures();
+        $documentationBranch = DocumentationBranch::create([
+            'name' => 'Receiving Documentation Branch',
+            'code' => 'RECV-BR',
+            'status' => 'active',
+        ]);
+        $headOfficeProduct = Product::create([
+            'name' => 'Received Product',
+            'item_id' => 'RECEIVE-1',
+            'store_hub_id' => $headOffice->id,
+            'stock' => 4,
+            'damaged_stock' => 1,
+            'status' => 'active',
+        ]);
+
+        $form = $this->get(route('inventory-transactions.transfer.branch-to-ho.create', [
+            'hub_id' => $headOffice->id,
+        ]))->assertOk()
+            ->assertSee('Source Documentation Branch')
+            ->assertSee('Target Head Office')
+            ->assertSee('name="items[0][stock_condition]"', false)
+            ->assertViewHas('hubId', $headOffice->id)
+            ->assertViewHas('products', fn ($products) => $products->contains('id', $headOfficeProduct->id));
+
+        $response = $this->post(route('inventory-transactions.store'), [
+            'type' => 'stock_transfer',
+            'transfer_direction' => 'branch_to_ho',
+            'store_hub_id' => $headOffice->id,
+            'source_documentation_branch_id' => $documentationBranch->id,
+            'occurred_on' => '2026-09-30',
+            'reference' => $form->viewData('transferReference'),
+            'items' => [
+                ['product_id' => $headOfficeProduct->id, 'quantity' => 3, 'stock_condition' => 'good'],
+                ['product_id' => $headOfficeProduct->id, 'quantity' => 2, 'stock_condition' => 'damaged'],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(7, $headOfficeProduct->fresh()->stock);
+        $this->assertSame(3, $headOfficeProduct->fresh()->damaged_stock);
+        $this->assertDatabaseCount('inventory_transactions', 2);
+        $this->assertDatabaseHas('inventory_transactions', [
+            'source_documentation_branch_id' => $documentationBranch->id,
+            'target_hub_id' => $headOffice->id,
+            'condition' => 'good',
+            'quantity' => 3,
+        ]);
+        $this->assertDatabaseHas('inventory_transactions', [
+            'source_documentation_branch_id' => $documentationBranch->id,
+            'condition' => 'damaged',
+            'quantity' => 2,
+        ]);
+        $response->assertRedirect(route('inventory-transactions.index', [
+            'hub_id' => $headOffice->id,
+            'stock_transfer_saved' => 1,
+            'reference' => InventoryTransaction::firstOrFail()->reference,
+        ]));
     }
 
     public function test_stock_transfer_logs_keep_same_reference_routes_separate(): void
@@ -329,10 +276,15 @@ class BranchTransferTest extends TestCase
 
     public function test_stock_transfer_submissions_with_reused_reference_get_separate_log_groups(): void
     {
-        [$branch, , $branchProduct, , $headOffice] = $this->fixtures();
-        Product::create([
-            'name' => $branchProduct->name,
-            'item_id' => $branchProduct->item_id,
+        [, , , , $headOffice] = $this->fixtures();
+        $documentationBranch = DocumentationBranch::create([
+            'name' => 'Repeated Reference Branch',
+            'code' => 'REPEAT',
+            'status' => 'active',
+        ]);
+        $headOfficeProduct = Product::create([
+            'name' => 'Repeated Reference Product',
+            'item_id' => 'REPEAT-1',
             'store_hub_id' => $headOffice->id,
             'stock' => 0,
             'status' => 'active',
@@ -341,28 +293,27 @@ class BranchTransferTest extends TestCase
         $payload = [
             'type' => 'stock_transfer',
             'transfer_direction' => 'branch_to_ho',
-            'store_hub_id' => $branch->id,
-            'target_hub_id' => $headOffice->id,
+            'store_hub_id' => $headOffice->id,
+            'source_documentation_branch_id' => $documentationBranch->id,
             'occurred_on' => '2026-10-15',
-            'reference' => 'TRF-A-20261015-151100-ABCDEF',
-            'items' => [['product_id' => $branchProduct->id, 'quantity' => 1]],
+            'reference' => 'TRF-HO-20261015-151100-ABCDEF',
+            'items' => [[
+                'product_id' => $headOfficeProduct->id,
+                'quantity' => 1,
+                'stock_condition' => 'good',
+            ]],
         ];
 
-        $this->actingAs($admin)
-            ->post(route('inventory-transactions.store'), $payload)
-            ->assertSessionHasNoErrors();
-        $this->post(route('inventory-transactions.store'), $payload)
-            ->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post(route('inventory-transactions.store'), $payload)->assertSessionHasNoErrors();
+        $this->post(route('inventory-transactions.store'), $payload)->assertSessionHasNoErrors();
 
         $groups = $this->get(route('inventory-transactions.index', ['type' => 'stock_transfer']))
-            ->assertOk()
-            ->viewData('transactions')
-            ->getCollection();
+            ->assertOk()->viewData('transactions')->getCollection();
         $batches = InventoryTransaction::where('type', 'stock_transfer')->pluck('transfer_batch_id');
 
         $this->assertCount(2, $groups);
         $this->assertCount(2, $batches->unique());
-        $this->assertEqualsCanonicalizing([1, 1], $groups->map(fn ($group) => $group->sum('quantity'))->all());
+        $this->assertSame(2, $headOfficeProduct->fresh()->stock);
     }
 
     private function fixtures(): array

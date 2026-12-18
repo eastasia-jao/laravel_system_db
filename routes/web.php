@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ConfigurationController;
+use App\Http\Controllers\MarketingDashboardController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EventInventoryController;
 use App\Http\Controllers\FullyBookedOrderController;
@@ -156,6 +157,9 @@ Route::middleware(['auth', 'trusted-device', 'idle-timeout', 'password.changed']
 
     // Dashboard
     Route::get('/dashboard', [HubController::class, 'inventoryIndex'])->middleware('can:access-dashboard')->name('dashboard');
+    Route::get('/marketing-dashboard', [MarketingDashboardController::class, 'index'])
+        ->middleware('marketing.channel')
+        ->name('marketing.dashboard');
     Route::get('/dashboard/inventory-alerts', [HubController::class, 'inventoryAlerts'])
         ->middleware('can:access-dashboard')
         ->name('dashboard.inventory-alerts');
@@ -394,7 +398,9 @@ Route::middleware(['auth', 'trusted-device', 'idle-timeout', 'password.changed']
         Route::get('/hub/{hubId}/products/search-ajax', [ProductController::class, 'searchAjax'])->name('hub.products.search.ajax');
         Route::get('/hub/{hubId}/pending-sales', [SalesController::class, 'pendingSalesIndex'])->name('hub.sales.pending');
 
-        Route::get('/products/create/{hub_id}', [ProductController::class, 'create'])->name('products.create.hub');
+        Route::get('/products/create/{hub_id}', [ProductController::class, 'create'])
+            ->middleware('can:manage-inventory')
+            ->name('products.create.hub');
         Route::post('/products/{hub_id}/store', [ProductController::class, 'store'])->middleware('can:manage-inventory')->name('products.store.hub');
     });
 

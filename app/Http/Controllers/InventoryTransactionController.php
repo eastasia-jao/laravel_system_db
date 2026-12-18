@@ -1435,7 +1435,9 @@ class InventoryTransactionController extends Controller
         $products->each(fn (Product $product) => $product->setAttribute(
             'transfer_available_stock',
             $type === 'stock_transfer'
-                ? $product->unallocatedStock() + max(0, (int) $product->damaged_stock)
+                ? ($transferDirection === 'ho_to_branch'
+                    ? $product->unallocatedStock()
+                    : max(0, (int) $product->stock) + max(0, (int) $product->damaged_stock))
                 : max(0, (int) $product->stock)
         ));
         $sponsorProductOptions = $products->map(function (Product $product) use ($type) {
@@ -1710,18 +1712,10 @@ class InventoryTransactionController extends Controller
 
                     if ($direction === 'ho_to_branch') {
                         $goodAvailable = $product->unallocatedStock();
-                        $damagedAvailable = max(0, (int) $product->damaged_stock);
-                        if ($goodAvailable + $damagedAvailable < $quantity) {
+                        if ($goodAvailable < $quantity) {
                             throw ValidationException::withMessages(['items' => "Not enough unallocated physical stock for {$product->name}."]);
                         }
-                        $goodQuantity = min($goodAvailable, $quantity);
-                        $damagedQuantity = $quantity - $goodQuantity;
-                        if ($goodQuantity > 0) {
-                            $product->decrement('stock', $goodQuantity);
-                        }
-                        if ($damagedQuantity > 0) {
-                            $product->decrement('damaged_stock', $damagedQuantity);
-                        }
+                        $product->decrement('stock', $quantity);
                     } elseif ($condition === 'damaged') {
                         $product->increment('damaged_stock', $quantity);
                     } else {

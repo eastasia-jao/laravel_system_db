@@ -297,7 +297,7 @@ class InventoryOnlyDashboardTest extends TestCase
             ->assertDontSee('Tied-up value');
     }
 
-    public function test_sales_marketing_staff_only_see_products_sold_in_assigned_channels(): void
+    public function test_sales_marketing_staff_are_redirected_to_their_channel_scoped_dashboard(): void
     {
         $hub = StoreHub::create([
             'name' => 'Channel Scoped Reports',
@@ -327,15 +327,23 @@ class InventoryOnlyDashboardTest extends TestCase
         $this->createSale($staff, $hub, $assignedProduct, 2, '2026-12-01', 10);
         $this->createSale($staff, $hub, $unassignedProduct, 8, '2026-12-01', 10, 'online');
 
-        $response = $this->actingAs($staff)->get(route('dashboard', [
+        $this->actingAs($staff)->get(route('dashboard', [
             'hub_id' => $hub->id,
             'from' => '2026-11-17',
-            'to' => '2026-12-16',
+            'to' => '2026-12-31',
+        ]))->assertRedirect(route('marketing.dashboard', [
+            'from' => '2026-11-17',
+            'to' => '2026-12-31',
+        ]));
+
+        $response = $this->get(route('marketing.dashboard', [
+            'from' => '2026-11-17',
+            'to' => '2026-12-31',
         ]))->assertOk();
 
         $this->assertSame(
             ['Assigned Channel Product'],
-            $response->viewData('topSoldProducts')->pluck('name')->all()
+            $response->viewData('topProducts')->pluck('name')->all()
         );
     }
 

@@ -402,7 +402,9 @@
                         $isReplacementGroup => 'Replacement',
                         $isTransferGroup => $transaction->type === 'branch_transfer'
                             ? 'Stock Transfer (BRANCH to BRANCH)'
-                            : ($transaction->sourceHub?->is_head_office ? 'Stock Transfer (HO to BRANCH)' : 'Stock Transfer (BRANCH to HO)'),
+                            : ($transaction->targetDocumentationBranch || $transaction->sourceHub?->is_head_office
+                                ? 'Stock Transfer (HO to BRANCH)'
+                                : 'Stock Transfer (BRANCH to HO)'),
                         $isSponsorGroup => 'Event',
                         $isNationalPulloutGroup => 'National Bookstore Pullout',
                         default => ucwords(str_replace('_', ' ', $transaction->type)),

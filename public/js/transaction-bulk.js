@@ -136,6 +136,8 @@ export function setupBulkItems({ products, type, hubCode, endpoint, transferDire
         hub_id: form.querySelector('[name="store_hub_id"]')?.value || '',
         type,
         target_hub_id: form.querySelector('[name="target_hub_id"]')?.value || '',
+        source_documentation_branch_id: form.querySelector('[name="source_documentation_branch_id"]')?.value || '',
+        target_documentation_branch_id: form.querySelector('[name="target_documentation_branch_id"]')?.value || '',
         transfer_direction: form.querySelector('[name="transfer_direction"]')?.value || transferDirection || '',
         occurred_on: form.querySelector('[name="occurred_on"]')?.value || '',
         source: form.querySelector('[name="source"]')?.value || '',

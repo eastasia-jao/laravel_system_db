@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnforceIdleSessionTimeout;
 use App\Http\Middleware\EnsureTrustedDevice;
+use App\Http\Middleware\EnsureMarketingChannelAccess;
 use App\Http\Middleware\EnsureUserBelongsToHub;
 use App\Http\Middleware\PreventDuplicateFormSubmissions;
 use App\Http\Middleware\RequirePasswordChange;
@@ -34,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'idle-timeout' => EnforceIdleSessionTimeout::class,
             'password.changed' => RequirePasswordChange::class,
             'trusted-device' => EnsureTrustedDevice::class,
+            'marketing.channel' => EnsureMarketingChannelAccess::class,
         ]);
 
         $middleware->appendToGroup('web', PreventDuplicateFormSubmissions::class);
