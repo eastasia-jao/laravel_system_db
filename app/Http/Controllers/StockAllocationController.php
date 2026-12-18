@@ -190,7 +190,18 @@ class StockAllocationController extends Controller
         return response(ProductExportWorkbook::fromRows(
             $rows,
             ['ITEM ID', 'Product Name', 'Total Physical Stocks'],
-            ['Online', 'Wholesale', 'Shopee', 'Lazada', 'Tiktok', 'Online Store']
+            ['Online', 'Wholesale', 'Shopee', 'Lazada', 'Tiktok', 'Online Store'],
+            [
+                'ITEM ID' => 18,
+                'Product Name' => 48,
+                'Total Physical Stocks' => 22,
+                'Online' => 14,
+                'Wholesale' => 14,
+                'Shopee' => 14,
+                'Lazada' => 14,
+                'Tiktok' => 14,
+                'Online Store' => 16,
+            ]
         ), 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',

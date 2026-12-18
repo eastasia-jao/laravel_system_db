@@ -210,6 +210,10 @@ class StockAllocationHeadOfficeScopeTest extends TestCase
         $sheetXml = $worksheetZip->getFromName('xl/worksheets/sheet1.xml');
         $worksheetZip->close();
         $this->assertStringContainsString('<sheetProtection', $sheetXml);
+        $this->assertStringContainsString('<col min="1" max="1" width="18" customWidth="1"/>', $sheetXml);
+        $this->assertStringContainsString('<col min="2" max="2" width="48" customWidth="1"/>', $sheetXml);
+        $this->assertStringContainsString('<col min="3" max="3" width="22" customWidth="1"/>', $sheetXml);
+        $this->assertStringContainsString('<col min="9" max="9" width="16" customWidth="1"/>', $sheetXml);
         @unlink($exportPath);
 
         $exportAll = $this->actingAs($admin)->post(route('stock-allocation.export'), [

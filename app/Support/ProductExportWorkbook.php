@@ -9,9 +9,9 @@ class ProductExportWorkbook
         return self::fromRows(self::readRows($csv));
     }
 
-    public static function fromRows(array $rows, array $protectedHeaders = [], array $unlockedHeaders = []): string
+    public static function fromRows(array $rows, array $protectedHeaders = [], array $unlockedHeaders = [], array $columnWidths = []): string
     {
-        $sheet = self::worksheetXml($rows, $protectedHeaders, $unlockedHeaders);
+        $sheet = self::worksheetXml($rows, $protectedHeaders, $unlockedHeaders, $columnWidths);
 
         return self::zip(self::packageFiles($sheet));
     }
@@ -51,7 +51,7 @@ class ProductExportWorkbook
         return $rows;
     }
 
-    private static function worksheetXml(array $rows, array $protectedHeaders = [], array $unlockedHeaders = []): string
+    private static function worksheetXml(array $rows, array $protectedHeaders = [], array $unlockedHeaders = [], array $columnWidths = []): string
     {
         $lastRow = max(1, count($rows));
         $columnCount = max(1, count($rows[0] ?? []));
@@ -63,9 +63,26 @@ class ProductExportWorkbook
         $unlockedHeaders = array_map(fn ($value) => strtolower(trim((string) $value)), $unlockedHeaders);
         $protectedColumns = array_keys(array_filter($headers, fn ($value) => in_array($value, $protectedHeaders, true)));
         $unlockedColumns = array_keys(array_filter($headers, fn ($value) => in_array($value, $unlockedHeaders, true)));
+        $normalizedColumnWidths = [];
+        foreach ($columnWidths as $header => $width) {
+            $normalizedColumnWidths[strtolower(trim((string) $header))] = max(1, (float) $width);
+        }
+        $columnsXml = '';
+        foreach ($headers as $columnIndex => $header) {
+            if (! isset($normalizedColumnWidths[$header])) {
+                continue;
+            }
+
+            $columnNumber = $columnIndex + 1;
+            $columnsXml .= '<col min="'.$columnNumber.'" max="'.$columnNumber.'" width="'.$normalizedColumnWidths[$header].'" customWidth="1"/>';
+        }
         $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
         $xml .= '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
-        $xml .= '<dimension ref="A1:'.$lastColumn.$lastRow.'"/><sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><sheetData>';
+        $xml .= '<dimension ref="A1:'.$lastColumn.$lastRow.'"/><sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>';
+        if ($columnsXml !== '') {
+            $xml .= '<cols>'.$columnsXml.'</cols>';
+        }
+        $xml .= '<sheetData>';
 
         foreach ($rows as $rowIndex => $row) {
             $number = $rowIndex + 1;
