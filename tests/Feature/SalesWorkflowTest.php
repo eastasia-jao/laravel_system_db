@@ -1203,7 +1203,7 @@ class SalesWorkflowTest extends TestCase
         ])->assertSessionHasNoErrors()->assertSessionHas('success');
 
         $tiktokPending = PendingSale::where('invoice_number', 'TIKTOK-REPORT-001')->sole();
-        $this->assertSame('10.80', $tiktokPending->shipping_service_fee);
+        $this->assertSame('9.00', $tiktokPending->shipping_service_fee);
         $this->actingAs($admin)
             ->get(route('sales.pending'))
             ->assertOk()
@@ -1215,8 +1215,9 @@ class SalesWorkflowTest extends TestCase
             ->assertSessionHas('success');
         $tiktokTransaction = SalesTransaction::where('order_number', 'TIKTOK-REPORT-001')->sole();
         $tiktokTransaction = SalesTransaction::where('order_number', 'TIKTOK-REPORT-001')->sole();
+        $this->assertSame(100.0, (float) $tiktokTransaction->items()->sole()->unit_price);
         $this->assertSame('150.00', $tiktokTransaction->sales_after_transaction_fee);
-        $this->assertSame('10.80', $tiktokTransaction->shipping_service_fee);
+        $this->assertSame('9.00', $tiktokTransaction->shipping_service_fee);
         $this->assertSame('0.00', $tiktokTransaction->refund_shipping_fee);
 
         $this->actingAs($admin)->get(route('hub.report', [
@@ -1268,5 +1269,48 @@ class SalesWorkflowTest extends TestCase
             ->assertDontSee('Payment difference ₱');
         $this->assertSame(230.0, (float) $onlineReport->viewData('metrics')['proof_amount']);
         $this->assertSame(30.0, (float) $onlineReport->viewData('metrics')['difference']);
+    }
+
+    public function test_tiktok_sales_use_the_retail_price_instead_of_the_legacy_tiktok_price(): void
+    {
+        $hub = StoreHub::create([
+            'name' => 'TikTok Retail Price Head Office',
+            'code' => 'TIKTOK-RETAIL-HO',
+            'status' => 'active',
+            'is_head_office' => true,
+        ]);
+        $admin = User::factory()->create(['hub_id' => $hub->id, 'role' => 'admin']);
+        $product = Product::create([
+            'store_hub_id' => $hub->id,
+            'item_id' => 'TIKTOK-RETAIL-1',
+            'name' => 'TikTok Retail Price Product',
+            'sales_price' => 100,
+            'tiktok_price' => 120,
+            'stock' => 5,
+            'status' => 'active',
+        ]);
+        ProductStockAllocation::create(['product_id' => $product->id, 'tiktok' => 5]);
+
+        $this->actingAs($admin)->post(route('sales.storeMultiChannelSale'), [
+            'store_hub_id' => $hub->id,
+            'sales_channel' => 'tiktok',
+            'placed_order_date' => '2026-12-18',
+            'customer_name' => 'TikTok Retail Customer',
+            'order_number' => 'TIKTOK-RETAIL-ORDER',
+            'sales_after_transaction_fee' => 95,
+            'drop_off_date' => '2026-12-19',
+            'items' => [[
+                'product_id' => $product->id,
+                'quantity' => 1,
+                'unit_price' => 999,
+            ]],
+        ])->assertSessionHasNoErrors()->assertSessionHas('success');
+
+        $pending = PendingSale::where('invoice_number', 'TIKTOK-RETAIL-ORDER')->sole();
+        $this->assertSame(100.0, (float) $pending->items[0]['unit_price']);
+
+        $this->post(route('sales.confirmPending', $pending))->assertSessionHas('success');
+        $item = SalesTransaction::where('order_number', 'TIKTOK-RETAIL-ORDER')->sole()->items()->sole();
+        $this->assertSame(100.0, (float) $item->unit_price);
     }
 }

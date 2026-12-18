@@ -271,7 +271,7 @@ class PrivateApiController extends Controller
                 'wholesale' => $this->decimal($product->wholesale_price),
                 'shopee' => $this->decimal($product->shopee_price),
                 'lazada' => $this->decimal($product->lazada_price),
-                'tiktok' => $this->decimal($product->tiktok_price),
+                'tiktok' => $this->decimal($product->sales_price),
             ],
             'updated_at' => optional($product->updated_at)->toIso8601String(),
         ];

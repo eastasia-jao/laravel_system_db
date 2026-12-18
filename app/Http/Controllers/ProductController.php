@@ -48,7 +48,7 @@ class ProductController extends Controller
         'wholesale' => 'wholesale_price',
         'shopee' => 'shopee_price',
         'lazada' => 'lazada_price',
-        'tiktok' => 'tiktok_price',
+        'tiktok' => 'sales_price',
     ];
 
     public function index(Request $request)
@@ -97,10 +97,9 @@ class ProductController extends Controller
             'wholesale_price' => 'Wholesale Price',
             'shopee_price' => 'Shopee Price',
             'lazada_price' => 'Lazada Price',
-            'tiktok_price' => 'TikTok Price',
             default => 'Retail Price',
         };
-        $displayPriceDecimals = in_array($displayPriceField, ['shopee_price', 'lazada_price', 'tiktok_price'], true) ? 4 : 2;
+        $displayPriceDecimals = in_array($displayPriceField, ['shopee_price', 'lazada_price'], true) ? 4 : 2;
 
         if ($isSalesAssociate) {
             $requestedHubId = $request->query('hub_id');

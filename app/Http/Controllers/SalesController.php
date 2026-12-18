@@ -413,7 +413,7 @@ class SalesController extends Controller
                 $quantity = $item['quantity'];
                 $stockCondition = 'good';
                 $unitPrice = $isTiktok
-                    ? ($product->tiktok_price ?? $product->sales_price ?? 0)
+                    ? ($product->sales_price ?? 0)
                     : ($item['unit_price'] ?? $item['price'] ?? $product->sales_price ?? 0);
                 $discountPct = $item['discount_percentage'] ?? $item['discount'] ?? 0;
 
@@ -810,7 +810,7 @@ class SalesController extends Controller
                     $stockColumn = 'stock';
 
                     $unitPrice = $channel === 'tiktok'
-                        ? ($product->tiktok_price ?? $product->sales_price ?? 0)
+                        ? ($product->sales_price ?? 0)
                         : ($itemData['unit_price'] ?? $itemData['price'] ?? $product->sales_price ?? 0);
                     $discountPct = $itemData['discount_percentage'] ?? 0;
                     $lineTotal = ($unitPrice * $quantity) * (1 - ($discountPct / 100));

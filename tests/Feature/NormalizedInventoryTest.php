@@ -123,7 +123,7 @@ class NormalizedInventoryTest extends TestCase
             'wholesale' => ['Wholesale Price', '400.25'],
             'shopee' => ['Shopee Price', '500.1234'],
             'lazada' => ['Lazada Price', '594.9504'],
-            'tiktok' => ['TikTok Price', '612.3456'],
+            'tiktok' => ['Retail Price', '344.30'],
         ] as $channel => [$label, $price]) {
             $this->actingAs($staff)->get(route('products.index', ['channel' => $channel]))
                 ->assertOk()
