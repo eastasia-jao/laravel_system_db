@@ -72,15 +72,17 @@ class MarketingDashboardTest extends TestCase
             ->get(route('marketing.dashboard'))->assertForbidden();
     }
 
-    public function test_marketing_dashboard_exports_only_channel_product_records(): void
+    public function test_marketing_dashboard_has_no_export_control_and_defaults_to_sku_order(): void
     {
         $hub = StoreHub::create(['name' => 'Head Office', 'code' => 'HO-EXPORT', 'status' => 'active', 'is_head_office' => true]);
         $product = Product::create(['store_hub_id' => $hub->id, 'item_id' => 'CSV-1', 'name' => 'CSV Product', 'stock' => 9, 'status' => 'active']);
         ProductStockAllocation::create(['product_id' => $product->id, 'shopee' => 7]);
         $marketing = User::factory()->create(['role' => 'sales_marketing_staff', 'sales_channels' => ['shopee']]);
 
-        $this->actingAs($marketing)->get(route('marketing.dashboard', ['export' => 'csv']))
-            ->assertOk()
-            ->assertDownload('marketing-products-shopee.csv');
+        $response = $this->actingAs($marketing)->get(route('marketing.dashboard'));
+
+        $response->assertOk()
+            ->assertDontSee('Export CSV');
+        $this->assertSame('CSV-1', $response->viewData('productRecords')->first()['sku']);
     }
 }

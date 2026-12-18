@@ -19,7 +19,7 @@
 </style>
 
 @php
-$queryBase=request()->except(['page','export']);
+$queryBase=request()->except(['page']);
 $sortUrl=fn($key)=>route('marketing.dashboard',array_merge(request()->query(),['sort'=>$key,'direction'=>request('sort')===$key&&request('direction')==='asc'?'desc':'asc']));
 @endphp
 
@@ -75,7 +75,7 @@ $sortUrl=fn($key)=>route('marketing.dashboard',array_merge(request()->query(),['
 
 <div class="record-layout">
 <section class="panel p-3 p-lg-4">
-<div class="d-flex flex-wrap justify-content-between gap-2 mb-3"><div><h2 class="section-title">Product Records</h2><p class="section-help mb-0">Channel-scoped, read-only product list.</p></div><a class="btn btn-sm btn-outline-primary" href="{{ route('marketing.dashboard',array_merge(request()->query(),['export'=>'csv'])) }}"><i class="fa-solid fa-file-csv me-1"></i>Export CSV</a></div>
+<div class="d-flex flex-wrap justify-content-between gap-2 mb-3"><div><h2 class="section-title">Product Records</h2><p class="section-help mb-0">Channel-scoped, read-only product list.</p></div></div>
 <form method="GET" action="{{ route('marketing.dashboard') }}" class="row g-2 mb-3">
 <input type="hidden" name="channel" value="{{ $channel }}"><input type="hidden" name="from" value="{{ $from->toDateString() }}"><input type="hidden" name="to" value="{{ $to->toDateString() }}">
 <div class="col-12 col-lg-4"><input type="search" name="search" value="{{ request('search') }}" class="form-control form-control-sm" placeholder="Search name or SKU"></div>

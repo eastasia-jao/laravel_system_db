@@ -30,7 +30,6 @@ class MarketingDashboardController extends Controller
             'details_status' => ['nullable', Rule::in(['complete', 'missing_description', 'missing_category', 'missing_brand'])],
             'sort' => ['nullable', Rule::in(['name', 'sku', 'category', 'brand', 'availability', 'details_status', 'date_added', 'last_updated'])],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],
-            'export' => ['nullable', Rule::in(['csv'])],
         ]);
 
         $channel = $filters['channel'] ?? $channels->first();
@@ -80,13 +79,9 @@ class MarketingDashboardController extends Controller
             : ['labels' => [], 'values' => []];
 
         $filtered = $this->filterProducts($products, $filters, $from, $to);
-        $sort = $filters['sort'] ?? 'name';
+        $sort = $filters['sort'] ?? 'sku';
         $direction = $filters['direction'] ?? 'asc';
-        $filtered = $direction === 'desc' ? $filtered->sortByDesc($sort) : $filtered->sortBy($sort);
-
-        if (($filters['export'] ?? null) === 'csv') {
-            return $this->exportCsv($filtered, $channel);
-        }
+        $filtered = $this->sortRecords($filtered, $sort, $direction);
 
         $page = LengthAwarePaginator::resolveCurrentPage();
         $productRecords = (new LengthAwarePaginator(
@@ -237,20 +232,29 @@ class MarketingDashboardController extends Controller
         return ['labels' => $labels, 'values' => $values];
     }
 
-    private function exportCsv(Collection $products, string $channel)
+    private function sortRecords(Collection $products, string $sort, string $direction): Collection
     {
-        return response()->streamDownload(function () use ($products) {
-            $stream = fopen('php://output', 'wb');
-            fputcsv($stream, ['Name', 'SKU', 'Category', 'Brand', 'Availability', 'Details Status', 'Date Added', 'Last Updated']);
-            foreach ($products as $product) {
-                fputcsv($stream, [
-                    $product['name'], $product['sku'], $product['category'], $product['brand'],
-                    ucfirst($product['availability']), $product['details_status_label'],
-                    $product['date_added'], $product['last_updated'],
-                ]);
+        $records = $products->values()->all();
+        $sourceKey = match ($sort) {
+            'date_added' => 'date_added_value',
+            'last_updated' => 'last_updated_value',
+            default => $sort,
+        };
+        usort($records, function (array $a, array $b) use ($sort, $sourceKey, $direction) {
+            $aValue = (string) ($a[$sourceKey] ?? '');
+            $bValue = (string) ($b[$sourceKey] ?? '');
+            $comparison = in_array($sort, ['sku', 'name'], true)
+                ? strnatcasecmp($aValue, $bValue)
+                : strcasecmp($aValue, $bValue);
+
+            if ($comparison === 0) {
+                $comparison = strnatcasecmp((string) $a['sku'], (string) $b['sku']);
             }
-            fclose($stream);
-        }, 'marketing-products-'.$channel.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+
+            return $direction === 'desc' ? -$comparison : $comparison;
+        });
+
+        return collect($records);
     }
 
     private function channelMeta(string $channel): array
