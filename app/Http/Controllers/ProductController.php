@@ -99,7 +99,7 @@ class ProductController extends Controller
             'lazada_price' => 'Lazada Price',
             default => 'Retail Price',
         };
-        $displayPriceDecimals = in_array($displayPriceField, ['shopee_price', 'lazada_price'], true) ? 4 : 2;
+        $displayPriceDecimals = 2;
 
         if ($isSalesAssociate) {
             $requestedHubId = $request->query('hub_id');

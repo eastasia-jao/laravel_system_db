@@ -92,7 +92,7 @@ class NormalizedInventoryTest extends TestCase
             ->assertViewHas('displayChannelLabel', 'Lazada');
     }
 
-    public function test_product_list_uses_the_selected_sales_channel_price_and_marketplace_precision(): void
+    public function test_product_list_uses_the_selected_sales_channel_price_with_two_decimal_precision(): void
     {
         $hub = StoreHub::create([
             'name' => 'Channel Price Head Office',
@@ -121,8 +121,8 @@ class NormalizedInventoryTest extends TestCase
         foreach ([
             'online' => ['Retail Price', '344.30'],
             'wholesale' => ['Wholesale Price', '400.25'],
-            'shopee' => ['Shopee Price', '500.1234'],
-            'lazada' => ['Lazada Price', '594.9504'],
+            'shopee' => ['Shopee Price', '500.12'],
+            'lazada' => ['Lazada Price', '594.95'],
             'tiktok' => ['Retail Price', '344.30'],
         ] as $channel => [$label, $price]) {
             $this->actingAs($staff)->get(route('products.index', ['channel' => $channel]))
@@ -143,7 +143,7 @@ class NormalizedInventoryTest extends TestCase
             'lazada_price' => 700.9876,
             'tiktok_price' => 612.3456,
         ])->assertSessionHasNoErrors();
-        $this->assertSame('700.9876', $product->fresh()->lazada_price);
+        $this->assertSame('700.99', $product->fresh()->lazada_price);
     }
 
     public function test_marketplace_product_stock_never_increases_from_replacements_in_another_channel(): void

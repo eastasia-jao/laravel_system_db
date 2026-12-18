@@ -82,15 +82,15 @@
                                         </div>
                                         <div class="col-md-4">
                                             <label class="small fw-bold text-muted">Shopee</label>
-                                            <div class="input-group"><span class="input-group-text">₱</span><input type="number" step="0.0001" name="shopee_price" class="form-control" placeholder="0.0000"></div>
+                                            <div class="input-group"><span class="input-group-text">₱</span><input type="number" step="0.01" name="shopee_price" class="form-control" placeholder="0.00"></div>
                                         </div>
                                         <div class="col-md-4">
                                             <label class="small fw-bold text-muted">Lazada</label>
-                                            <div class="input-group"><span class="input-group-text">₱</span><input type="number" step="0.0001" name="lazada_price" class="form-control" placeholder="0.0000"></div>
+                                            <div class="input-group"><span class="input-group-text">₱</span><input type="number" step="0.01" name="lazada_price" class="form-control" placeholder="0.00"></div>
                                         </div>
                                         <div class="col-md-4">
                                             <label class="small fw-bold text-muted">TikTok</label>
-                                            <div class="input-group"><span class="input-group-text">₱</span><input type="number" step="0.0001" name="tiktok_price" class="form-control" placeholder="0.0000"></div>
+                                            <div class="input-group"><span class="input-group-text">₱</span><input type="number" step="0.01" name="tiktok_price" class="form-control" placeholder="0.00"></div>
                                         </div>
                                     </div>
                                 </div>

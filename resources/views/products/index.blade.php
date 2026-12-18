@@ -412,21 +412,21 @@
                                         <label class="small fw-bold text-muted">Shopee</label>
                                         <div class="input-group">
                                             <span class="input-group-text bg-light text-muted">₱</span>
-                                            <input type="number" step="0.0001" name="shopee_price" value="{{ old('shopee_price', $product->shopee_price) }}" class="form-control">
+                                            <input type="number" step="0.01" name="shopee_price" value="{{ old('shopee_price', $product->shopee_price) }}" class="form-control">
                                         </div>
                                     </div>
                                     <div class="col-md-4">
                                         <label class="small fw-bold text-muted">Lazada</label>
                                         <div class="input-group">
                                             <span class="input-group-text bg-light text-muted">₱</span>
-                                            <input type="number" step="0.0001" name="lazada_price" value="{{ old('lazada_price', $product->lazada_price) }}" class="form-control">
+                                            <input type="number" step="0.01" name="lazada_price" value="{{ old('lazada_price', $product->lazada_price) }}" class="form-control">
                                         </div>
                                     </div>
                                     <div class="col-md-4">
                                         <label class="small fw-bold text-muted">TikTok</label>
                                         <div class="input-group">
                                             <span class="input-group-text bg-light text-muted">₱</span>
-                                            <input type="number" step="0.0001" name="tiktok_price" value="{{ old('tiktok_price', $product->tiktok_price) }}" class="form-control">
+                                            <input type="number" step="0.01" name="tiktok_price" value="{{ old('tiktok_price', $product->tiktok_price) }}" class="form-control">
                                         </div>
                                     </div>
                                 </div>
