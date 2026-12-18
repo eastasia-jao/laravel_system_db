@@ -93,11 +93,6 @@
             <a class="btn btn-outline-primary" href="{{ route('national-inventory.index', ['hub_id' => $selectedHub->id]) }}"><i class="fa-solid fa-earth-asia me-1"></i> National Inventory</a>
         </nav>
         @endif
-        @can('manage-shared-catalog')
-        @if($selectedHub?->is_head_office)
-        <a class="btn btn-outline-success mt-3" href="{{ route('catalog.index', ['hub_id' => $selectedHub->id]) }}">Shared Product Catalog</a>
-        @endif
-        @endcan
     </div>
 
     <div class="card workspace-card p-3 mb-4 bg-white">

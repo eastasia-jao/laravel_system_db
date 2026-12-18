@@ -264,7 +264,7 @@ class InventoryScalingTest extends TestCase
         $this->actingAs($staff)
             ->get(route('products.index', ['hub_id' => $office->id]))
             ->assertOk()
-            ->assertSee(route('catalog.index', ['hub_id' => $office->id]));
+            ->assertDontSee('Shared Product Catalog');
         $this->get(route('products.index', ['hub_id' => $branch->id]))
             ->assertOk()
             ->assertDontSee('Shared Product Catalog');
