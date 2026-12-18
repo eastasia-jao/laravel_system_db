@@ -7,6 +7,12 @@
     $transferRoute = $transferDirection === 'branch_to_ho'
         ? 'inventory-transactions.transfer.branch-to-ho.create'
         : 'inventory-transactions.transfer.ho-to-branch.create';
+    $transferSearchParameters = array_filter([
+        'hubId' => $hubId ?? 0,
+        'stock_channel' => $type === 'stock_transfer' ? 'walk_in' : null,
+        'transfer_available' => $type === 'stock_transfer' ? 1 : null,
+    ], fn ($value) => $value !== null);
+    $transferSearchUrl = route('hub.products.search.ajax', $transferSearchParameters);
 @endphp
 <style>
     .transaction-page-heading {
@@ -204,7 +210,7 @@
         container,
         dataList,
         productOptions,
-        @json(route('hub.products.search.ajax', ['hubId' => $hubId ?? 0, 'stock_channel' => $type === 'stock_transfer' ? 'walk_in' : null, 'transfer_available' => $type === 'stock_transfer' ? 1 : null])),
+        @json($transferSearchUrl),
         false,
         transferProductLabel
     );

@@ -136,7 +136,15 @@
 </div>
 @push('scripts')
 <script type="module">
+    @php
+        $bulkSearchParameters = array_filter([
+            'hubId' => $hubId ?? 0,
+            'stock_channel' => $type === 'stock_transfer' ? 'walk_in' : null,
+            'transfer_available' => $type === 'stock_transfer' ? 1 : null,
+        ], fn ($value) => $value !== null);
+        $bulkSearchUrl = route('hub.products.search.ajax', $bulkSearchParameters);
+    @endphp
     import { setupBulkItems } from {{ Illuminate\Support\Js::from(asset('js/transaction-bulk.js?v=20261027-transfer-available-stock')) }};
-    setupBulkItems({ products: {{ Illuminate\Support\Js::from($bulkProducts) }}, type: {{ Illuminate\Support\Js::from($type) }}, hubCode: {{ Illuminate\Support\Js::from($selectedHub?->code ?? $hubId) }}, endpoint: {{ Illuminate\Support\Js::from(route('hub.products.search.ajax', ['hubId' => $hubId ?? 0, 'stock_channel' => $type === 'stock_transfer' ? 'walk_in' : null, 'transfer_available' => $type === 'stock_transfer' ? 1 : null])) }}, transferDirection: {{ Illuminate\Support\Js::from($type === 'stock_transfer' ? ($transferDirection ?? 'ho_to_branch') : null) }}, worksheetUrl: {{ Illuminate\Support\Js::from($workbookDownloadUrl) }}, isActive: () => document.getElementById('activityType')?.value !== 'fully_booked' });
+    setupBulkItems({ products: {{ Illuminate\Support\Js::from($bulkProducts) }}, type: {{ Illuminate\Support\Js::from($type) }}, hubCode: {{ Illuminate\Support\Js::from($selectedHub?->code ?? $hubId) }}, endpoint: {{ Illuminate\Support\Js::from($bulkSearchUrl) }}, transferDirection: {{ Illuminate\Support\Js::from($type === 'stock_transfer' ? ($transferDirection ?? 'ho_to_branch') : null) }}, worksheetUrl: {{ Illuminate\Support\Js::from($workbookDownloadUrl) }}, isActive: () => document.getElementById('activityType')?.value !== 'fully_booked' });
 </script>
 @endpush
