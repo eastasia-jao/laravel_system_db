@@ -53,7 +53,22 @@ class MarketingDashboardTest extends TestCase
             ->assertRedirect()
             ->assertSessionHasErrors('channel');
         $this->get(route('dashboard'))->assertRedirect(route('marketing.dashboard'));
-        $this->get(route('hub.dashboard', $hub))->assertRedirect(route('marketing.dashboard'));
+        $this->get(route('hub.dashboard', $hub))->assertOk();
+    }
+
+    public function test_marketing_staff_sidebar_store_hub_link_targets_assigned_hub(): void
+    {
+        $hub = StoreHub::create(['name' => 'Head Office', 'code' => 'HO-SIDEBAR', 'status' => 'active', 'is_head_office' => true]);
+        $marketing = User::factory()->create([
+            'role' => 'sales_marketing_staff',
+            'hub_id' => $hub->id,
+            'sales_channels' => ['shopee'],
+        ]);
+
+        $this->actingAs($marketing)
+            ->get(route('marketing.dashboard'))
+            ->assertOk()
+            ->assertSee(route('hub.dashboard', $hub), false);
     }
 
     public function test_single_channel_hides_switcher_and_unassigned_or_other_roles_cannot_open_dashboard(): void

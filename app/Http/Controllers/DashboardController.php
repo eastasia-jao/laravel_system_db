@@ -15,10 +15,6 @@ class DashboardController extends Controller
 {
     public function dashboard(Request $request, $id)
     {
-        if ($request->user()?->role === 'sales_marketing_staff') {
-            return redirect()->route('marketing.dashboard', $request->only(['channel', 'from', 'to']));
-        }
-
         if (auth()->user() && ! auth()->user()->canAccessHub((int) $id)) {
             abort(403, 'Unauthorized access to this store hub.');
         }

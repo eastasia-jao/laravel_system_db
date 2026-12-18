@@ -167,6 +167,19 @@
 
         @can('access-sales')
         <li>
+            @if(auth()->user()?->role === 'sales_marketing_staff')
+            @if(auth()->user()?->store_hub_id)
+            <a href="{{ route('hub.dashboard', auth()->user()->store_hub_id) }}" class="nav-link text-secondary d-flex align-items-center gap-3 py-2 px-3 rounded-3">
+                <i class="fa-solid fa-shop"></i>
+                <span>Store Hub</span>
+            </a>
+            @else
+            <span class="nav-link text-secondary d-flex align-items-center gap-3 py-2 px-3 rounded-3">
+                <i class="fa-solid fa-shop"></i>
+                <span>Store Hub</span>
+            </span>
+            @endif
+            @else
             <a class="nav-link text-secondary d-flex align-items-center gap-3 py-2 px-3 rounded-3" data-bs-toggle="collapse" href="#storeHubDropdown" role="button">
                 <i class="fa-solid fa-shop"></i>
                 <span class="d-inline-flex align-items-center gap-2">
@@ -204,6 +217,7 @@
                     @endforeach
                 </ul>
             </div>
+            @endif
         </li>
         @endcan
 
