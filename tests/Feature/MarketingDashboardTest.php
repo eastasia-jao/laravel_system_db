@@ -34,8 +34,11 @@ class MarketingDashboardTest extends TestCase
         $response->assertOk()
             ->assertSee('Marketing Dashboard – Shopee')
             ->assertSee('Shopee Product Description')
-            ->assertSee('Quantity Sold')
-            ->assertSee('>3<', false)
+            ->assertSee('Products in Channel')
+            ->assertSee('Ready to Promote')
+            ->assertDontSee('Quantity Sold')
+            ->assertDontSee('Units Sold')
+            ->assertDontSee('Top 10 Sold Items')
             ->assertDontSee('Lazada Product Description')
             ->assertDontSee('Sales amount')
             ->assertDontSee('Revenue')
@@ -43,8 +46,8 @@ class MarketingDashboardTest extends TestCase
             ->assertDontSee('99,999')
             ->assertDontSee('₱');
         $this->assertSame('shopee', $response->viewData('channel'));
-        $this->assertSame(12, $response->viewData('summary')['allocated_stock']);
-        $this->assertSame(3, $response->viewData('topProducts')->first()['quantity_sold']);
+        $this->assertArrayHasKey('products_in_channel', $response->viewData('summary'));
+        $this->assertArrayNotHasKey('allocated_stock', $response->viewData('summary'));
 
         $this->get(route('marketing.dashboard', ['channel' => 'tiktok']))
             ->assertRedirect()

@@ -3,13 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
-use App\Models\SalesTransaction;
 use App\Models\StoreHub;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -26,10 +24,12 @@ class MarketingDashboardController extends Controller
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'search' => ['nullable', 'string', 'max:255'],
             'category' => ['nullable', 'string', 'max:255'],
-            'status' => ['nullable', Rule::in(['active', 'inactive', 'out_of_stock', 'critical', 'low', 'healthy'])],
-            'sort' => ['nullable', Rule::in(['name', 'sku', 'category', 'allocated_stock', 'current_stock', 'date_added'])],
+            'brand' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', Rule::in(['active', 'inactive'])],
+            'availability' => ['nullable', Rule::in(['available', 'unavailable'])],
+            'details_status' => ['nullable', Rule::in(['complete', 'missing_description', 'missing_category', 'missing_brand'])],
+            'sort' => ['nullable', Rule::in(['name', 'sku', 'category', 'brand', 'availability', 'details_status', 'date_added', 'last_updated'])],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],
-            'page' => ['nullable', 'integer', 'min:1'],
             'export' => ['nullable', Rule::in(['csv'])],
         ]);
 
@@ -46,78 +46,91 @@ class MarketingDashboardController extends Controller
             ->get()
             ->filter(fn (Product $product) => $this->isListedInChannel($product, $channel))
             ->map(fn (Product $product) => $this->productRecord($product, $channel))
-            ->filter(fn (array $product) => Carbon::parse($product['date_added'])->lessThanOrEqualTo($to));
+            ->values();
 
-        $activeProducts = $products->where('product_status', 'active')->values();
-        $health = [
-            'out_of_stock' => $activeProducts->where('stock_status', 'out_of_stock')->count(),
-            'critical' => $activeProducts->where('stock_status', 'critical')->count(),
-            'low' => $activeProducts->where('stock_status', 'low')->count(),
-            'healthy' => $activeProducts->where('stock_status', 'healthy')->count(),
-        ];
+        $categories = $products->pluck('category')->filter(fn ($value) => $value !== 'Uncategorized')->unique()->sort()->values();
+        $brands = $products->pluck('brand')->filter(fn ($value) => $value !== 'Unspecified')->unique()->sort()->values();
+
         $summary = [
-            'active_products' => $activeProducts->count(),
-            'allocated_stock' => (int) $activeProducts->sum('allocated_stock'),
-            'available_to_sell' => (int) $activeProducts->sum('current_stock'),
-            'out_of_stock' => $health['out_of_stock'],
-            'new_products' => $activeProducts->filter(fn (array $product) => Carbon::parse($product['date_added'])->betweenIncluded($from, $to))->count(),
+            'products_in_channel' => $products->where('product_status', 'active')->count(),
+            'ready_to_promote' => $products->where('product_status', 'active')->where('details_status', 'complete')->count(),
+            'needs_details' => $products->where('product_status', 'active')->where('details_status', '!=', 'complete')->count(),
+            'new_this_period' => $products->where('date_added_value', '>=', $from->toDateString())
+                ->where('date_added_value', '<=', $to->toDateString())->count(),
+            'currently_available' => $products->where('availability', 'available')->count(),
         ];
 
-        [$soldUnits, $lastSaleDates] = $this->channelSales($hubIds->all(), $channel, $from, $to, $products->pluck('id')->all());
-        $topProducts = collect($soldUnits)
-            ->map(function (int $quantity, int|string $productId) use ($products) {
-                $product = $products->firstWhere('id', (int) $productId);
-                return $product ? [...$product, 'quantity_sold' => $quantity] : null;
-            })
-            ->filter()->sortByDesc('quantity_sold')->take(10)->values();
-
-        $categories = $products->pluck('category')->filter()->unique()->sort()->values();
-        $categoryChart = $activeProducts->groupBy('category')->map->count()->sortDesc();
-        $groupTrendByDay = $from->diffInDays($to) <= 31;
-        $trend = $activeProducts->filter(fn (array $product) => Carbon::parse($product['date_added'])->betweenIncluded($from, $to))
-            ->groupBy(fn (array $product) => Carbon::parse($product['date_added'])
-                ->when(! $groupTrendByDay, fn (Carbon $date) => $date->startOfWeek())
-                ->format('Y-m-d'))
-            ->map->count()->sortKeys();
-
-        $restockAttention = $activeProducts->whereIn('stock_status', ['out_of_stock', 'critical'])->values();
-        $missingAttention = $activeProducts->filter(fn (array $product) => $product['missing_fields'] !== [])->values();
-        $slowAttention = $activeProducts->filter(function (array $product) use ($lastSaleDates, $to) {
-                $lastSale = $lastSaleDates->get($product['id']);
-                $idleSince = Carbon::parse($lastSale ?: $product['date_added']);
-                return $idleSince->diffInDays($to) >= 60;
-            })->map(function (array $product) use ($lastSaleDates) {
-                return [...$product, 'last_sale_on' => $lastSaleDates->get($product['id'])];
-            })->values();
-        $attention = [
-            'restock' => ['count' => $restockAttention->count(), 'rows' => $restockAttention->take(8)],
-            'missing' => ['count' => $missingAttention->count(), 'rows' => $missingAttention->take(8)],
-            'slow' => ['count' => $slowAttention->count(), 'rows' => $slowAttention->take(8)],
+        $completeness = [
+            'missing_description' => $products->filter(fn ($row) => ! $row['has_description'])->count(),
+            'missing_category' => $products->filter(fn ($row) => ! $row['has_category'])->count(),
+            'missing_brand' => $products->filter(fn ($row) => ! $row['has_brand'])->count(),
+            'complete' => $products->filter(fn ($row) => $row['details_status'] === 'complete')->count(),
         ];
+        $completenessPercent = $products->isEmpty() ? 0 : round(($completeness['complete'] / $products->count()) * 100);
 
-        $filtered = $this->filterProducts($products, $filters);
-        if (($filters['export'] ?? null) === 'csv') {
-            return $this->exportCsv($filtered, $channel);
-        }
+        $categoryCounts = $products->groupBy('category')->map->count();
+        $brandCounts = $products->groupBy('brand')->map->count();
+
+        $trendRows = $products->filter(fn ($row) => $row['date_added_value'] >= $from->toDateString()
+            && $row['date_added_value'] <= $to->toDateString())
+            ->groupBy('date_added_value')->map->count()->sortKeys();
+        $distinctTrendDates = $trendRows->count();
+        $trend = $distinctTrendDates > 1
+            ? ['labels' => $trendRows->keys()->values(), 'values' => $trendRows->values()]
+            : ['labels' => [], 'values' => []];
+
+        $filtered = $this->filterProducts($products, $filters, $from, $to);
         $sort = $filters['sort'] ?? 'name';
         $direction = $filters['direction'] ?? 'asc';
         $filtered = $direction === 'desc' ? $filtered->sortByDesc($sort) : $filtered->sortBy($sort);
-        $page = LengthAwarePaginator::resolveCurrentPage();
-        $productRecords = (new LengthAwarePaginator($filtered->forPage($page, 20)->values(), $filtered->count(), 20, $page, [
-            'path' => $request->url(),
-        ]))->withQueryString();
 
-        $channelMeta = $this->channelMeta($channel);
-        $chartData = [
-            'health' => array_values($health),
-            'categories' => ['labels' => $categoryChart->keys(), 'values' => $categoryChart->values()],
-            'trend' => ['labels' => $trend->keys(), 'values' => $trend->values()],
-            'top' => ['labels' => $topProducts->pluck('name'), 'values' => $topProducts->pluck('quantity_sold')],
+        if (($filters['export'] ?? null) === 'csv') {
+            return $this->exportCsv($filtered, $channel);
+        }
+
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $productRecords = (new LengthAwarePaginator(
+            $filtered->forPage($page, 25)->values(),
+            $filtered->count(),
+            25,
+            $page,
+            ['path' => $request->url()]
+        ))->withQueryString();
+
+        $attention = [
+            'missing_description' => [
+                'count' => $products->filter(fn ($row) => ! $row['has_description'])->count(),
+                'rows' => $products->filter(fn ($row) => ! $row['has_description'])->sortBy('name')->take(5)->values(),
+            ],
+            'missing_category_brand' => [
+                'count' => $products->filter(fn ($row) => ! $row['has_category'] || ! $row['has_brand'])->count(),
+                'rows' => $products->filter(fn ($row) => ! $row['has_category'] || ! $row['has_brand'])->sortBy('name')->take(5)->values(),
+            ],
+            'new_missing_details' => [
+                'count' => $products->filter(fn ($row) => $row['date_added_value'] >= $from->toDateString()
+                    && $row['date_added_value'] <= $to->toDateString()
+                    && $row['details_status'] !== 'complete')->count(),
+                'rows' => $products->filter(fn ($row) => $row['date_added_value'] >= $from->toDateString()
+                    && $row['date_added_value'] <= $to->toDateString()
+                    && $row['details_status'] !== 'complete')->sortByDesc('date_added_value')->take(5)->values(),
+            ],
         ];
 
+        $chartData = [
+            'completeness' => [
+                'labels' => ['Complete', 'Missing Description', 'Missing Category', 'Missing Brand'],
+                'values' => [$completeness['complete'], $completeness['missing_description'], $completeness['missing_category'], $completeness['missing_brand']],
+            ],
+            'categories' => $this->topWithOthers($categoryCounts),
+            'brands' => $this->topWithOthers($brandCounts),
+            'trend' => $trend,
+            'trendHasData' => $distinctTrendDates > 1,
+        ];
+
+        $channelMeta = $this->channelMeta($channel);
         return view('marketing.dashboard', compact(
-            'channels', 'channel', 'channelMeta', 'from', 'to', 'summary', 'health', 'chartData',
-            'topProducts', 'productRecords', 'categories', 'attention'
+            'channels', 'channel', 'channelMeta', 'from', 'to', 'products', 'categories', 'brands',
+            'summary', 'completeness', 'completenessPercent', 'chartData', 'productRecords', 'attention'
         ));
     }
 
@@ -129,113 +142,112 @@ class MarketingDashboardController extends Controller
 
     private function normalizeChannel(?string $channel): string
     {
-        $channel = strtolower(str_replace(['-', ' '], '_', trim((string) $channel)));
-        return match ($channel) {
+        return match (strtolower(str_replace(['-', ' '], '_', trim((string) $channel)))) {
             'online_order', 'online_orders', 'online_sales' => 'online',
             'walkin' => 'walk_in',
-            default => $channel,
+            default => strtolower(str_replace(['-', ' '], '_', trim((string) $channel))),
         };
     }
 
     private function isListedInChannel(Product $product, string $channel): bool
     {
-        return in_array($channel, self::ALLOCATION_CHANNELS, true)
-            ? max(0, (int) ($product->stockAllocation?->{$channel} ?? 0)) > 0
-            : true;
+        if (! in_array($channel, self::ALLOCATION_CHANNELS, true)) {
+            return true;
+        }
+
+        return max(0, (int) ($product->stockAllocation?->{$channel} ?? 0)) > 0;
     }
 
     private function productRecord(Product $product, string $channel): array
     {
-        $allocated = in_array($channel, self::ALLOCATION_CHANNELS, true)
-            ? max(0, (int) ($product->stockAllocation?->{$channel} ?? 0))
-            : $product->unallocatedStock();
-        $current = min(max(0, (int) $product->stock), $allocated);
-        $stockStatus = match (true) {
-            $current === 0 => 'out_of_stock',
-            $current <= 10 => 'critical',
-            $current <= 30 => 'low',
-            default => 'healthy',
+        $category = trim((string) ($product->retail_department ?: $product->retail_group));
+        $brand = trim((string) $product->brand);
+        $description = trim((string) ($product->description ?: $product->name));
+        $hasDescription = trim((string) $product->description) !== '';
+        $hasCategory = $category !== '';
+        $hasBrand = $brand !== '';
+        $availability = in_array($channel, self::ALLOCATION_CHANNELS, true)
+            ? (max(0, (int) ($product->stockAllocation?->{$channel} ?? 0)) > 0 ? 'available' : 'unavailable')
+            : (max(0, (int) $product->stock) > 0 ? 'available' : 'unavailable');
+
+        $detailsStatus = match (true) {
+            ! $hasDescription => 'missing_description',
+            ! $hasCategory => 'missing_category',
+            ! $hasBrand => 'missing_brand',
+            default => 'complete',
         };
-        $category = $product->retail_department ?: ($product->retail_group ?: ($product->brand ?: 'Uncategorized'));
 
         return [
             'id' => $product->id,
-            'name' => $product->description ?: ($product->name ?: $product->item_id),
+            'name' => $description ?: $product->item_id,
+            'description' => (string) $product->description,
             'sku' => (string) $product->item_id,
-            'category' => $category,
-            'allocated_stock' => $allocated,
-            'current_stock' => $current,
-            'stock_status' => $stockStatus,
-            'product_status' => $product->status,
-            'date_added' => $product->created_at->toDateString(),
-            'has_description' => trim((string) $product->description) !== '',
-            'has_image' => false,
-            'missing_fields' => collect([
-                'image' => false,
-                'description' => trim((string) $product->description) !== '',
-                'category' => $category !== 'Uncategorized',
-            ])->filter(fn (bool $present) => ! $present)->keys()->values()->all(),
+            'category' => $category ?: 'Uncategorized',
+            'brand' => $brand ?: 'Unspecified',
+            'availability' => $availability,
+            'channel_listing_status' => $this->isListedInChannel($product, $channel) ? 'Listed' : 'Not listed',
+            'details_status' => $detailsStatus,
+            'details_status_label' => match ($detailsStatus) {
+                'missing_description' => 'Needs Description',
+                'missing_category' => 'Needs Category',
+                'missing_brand' => 'Needs Brand',
+                default => 'Complete',
+            },
+            'product_status' => $product->status ?: 'inactive',
+            'date_added' => $product->created_at?->format('M d, Y') ?? '—',
+            'date_added_value' => $product->created_at?->toDateString() ?? '',
+            'last_updated' => $product->updated_at?->format('M d, Y') ?? '—',
+            'last_updated_value' => $product->updated_at?->toDateString() ?? '',
+            'has_description' => $hasDescription,
+            'has_category' => $hasCategory,
+            'has_brand' => $hasBrand,
         ];
     }
 
-    private function channelSales(array $hubIds, string $channel, Carbon $from, Carbon $to, array $productIds): array
-    {
-        $sales = SalesTransaction::query()->with('items.inventoryReturns')
-            ->whereIn('store_hub_id', $hubIds)
-            ->whereIn('status', ['completed', 'confirmed'])
-            ->whereIn(
-                DB::raw("LOWER(REPLACE(REPLACE(channel_type, '-', '_'), ' ', '_'))"),
-                $this->salesChannelAliases($channel)
-            )
-            ->whereDate('order_date', '<=', $to->toDateString())
-            ->get();
-        $sold = [];
-        $last = collect();
-        foreach ($sales as $sale) {
-            foreach ($sale->items as $item) {
-                if (! in_array((int) $item->product_id, $productIds, true)) continue;
-                $quantity = max(0, (int) $item->quantity - $item->returnedQuantity());
-                if ($quantity < 1) continue;
-                $last->put((int) $item->product_id, max((string) $last->get((int) $item->product_id, ''), $sale->order_date->toDateString()));
-                if ($sale->order_date->betweenIncluded($from, $to)) {
-                    $sold[$item->product_id] = ($sold[$item->product_id] ?? 0) + $quantity;
-                }
-            }
-        }
-        return [$sold, $last];
-    }
-
-    private function salesChannelAliases(string $channel): array
-    {
-        return match ($channel) {
-            'online' => ['online', 'online_order', 'online_orders', 'online_sales'],
-            'walk_in' => ['walk_in', 'walkin'],
-            default => [$channel],
-        };
-    }
-
-    private function filterProducts(Collection $products, array $filters): Collection
+    private function filterProducts(Collection $products, array $filters, Carbon $from, Carbon $to): Collection
     {
         $search = mb_strtolower(trim($filters['search'] ?? ''));
         return $products
-            ->when($search !== '', fn ($rows) => $rows->filter(fn (array $row) => str_contains(mb_strtolower($row['name']), $search)
-                || str_contains(mb_strtolower($row['sku']), $search)
-                || str_contains(mb_strtolower($row['category']), $search)))
+            ->when($search !== '', fn ($rows) => $rows->filter(fn ($row) =>
+                str_contains(mb_strtolower($row['name']), $search)
+                || str_contains(mb_strtolower($row['sku']), $search)))
             ->when(! empty($filters['category']), fn ($rows) => $rows->where('category', $filters['category']))
-            ->when(! empty($filters['status']), function ($rows) use ($filters) {
-                return in_array($filters['status'], ['active', 'inactive'], true)
-                    ? $rows->where('product_status', $filters['status'])
-                    : $rows->where('stock_status', $filters['status']);
-            })->values();
+            ->when(! empty($filters['brand']), fn ($rows) => $rows->where('brand', $filters['brand']))
+            ->when(! empty($filters['status']), fn ($rows) => $rows->where('product_status', $filters['status']))
+            ->when(! empty($filters['availability']), fn ($rows) => $rows->where('availability', $filters['availability']))
+            ->when(! empty($filters['details_status']), fn ($rows) => $rows->where('details_status', $filters['details_status']))
+            ->filter(fn ($row) =>
+                ($row['date_added_value'] >= $from->toDateString() && $row['date_added_value'] <= $to->toDateString())
+                || ($row['last_updated_value'] >= $from->toDateString() && $row['last_updated_value'] <= $to->toDateString()))
+            ->values();
+    }
+
+    private function topWithOthers(Collection $counts): array
+    {
+        $counts = $counts->sortDesc();
+        $top = $counts->take(10);
+        $labels = $top->keys()->values()->all();
+        $values = $top->values()->all();
+
+        if ($counts->count() > 10) {
+            $labels[] = 'Others';
+            $values[] = $counts->slice(10)->sum();
+        }
+
+        return ['labels' => $labels, 'values' => $values];
     }
 
     private function exportCsv(Collection $products, string $channel)
     {
         return response()->streamDownload(function () use ($products) {
             $stream = fopen('php://output', 'wb');
-            fputcsv($stream, ['Product Name', 'SKU', 'Category', 'Allocated Stock', 'Current Stock', 'Product Status', 'Stock Status', 'Date Added']);
+            fputcsv($stream, ['Name', 'SKU', 'Category', 'Brand', 'Availability', 'Details Status', 'Date Added', 'Last Updated']);
             foreach ($products as $product) {
-                fputcsv($stream, [$product['name'], $product['sku'], $product['category'], $product['allocated_stock'], $product['current_stock'], $product['product_status'], $product['stock_status'], $product['date_added']]);
+                fputcsv($stream, [
+                    $product['name'], $product['sku'], $product['category'], $product['brand'],
+                    ucfirst($product['availability']), $product['details_status_label'],
+                    $product['date_added'], $product['last_updated'],
+                ]);
             }
             fclose($stream);
         }, 'marketing-products-'.$channel.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
@@ -246,10 +258,14 @@ class MarketingDashboardController extends Controller
         return [
             'label' => Str::headline($channel),
             'icon' => match ($channel) {
-                'tiktok' => 'fa-brands fa-tiktok', 'shopee' => 'fa-solid fa-bag-shopping',
-                'lazada' => 'fa-solid fa-heart', 'wholesale' => 'fa-solid fa-boxes-stacked',
-                'walk_in' => 'fa-solid fa-store', 'fully_booked' => 'fa-solid fa-book-open',
-                'event' => 'fa-solid fa-tents', default => 'fa-solid fa-globe',
+                'tiktok' => 'fa-brands fa-tiktok',
+                'shopee' => 'fa-solid fa-bag-shopping',
+                'lazada' => 'fa-solid fa-heart',
+                'wholesale' => 'fa-solid fa-boxes-stacked',
+                'walk_in' => 'fa-solid fa-store',
+                'fully_booked' => 'fa-solid fa-book-open',
+                'event' => 'fa-solid fa-tents',
+                default => 'fa-solid fa-globe',
             },
         ];
     }
