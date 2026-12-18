@@ -25,7 +25,6 @@ class InventoryItemsWorkbookTest extends TestCase
         $routes = [
             route('inventory-transactions.transfer.ho-to-branch.create', ['hub_id' => $headOffice->id]),
             route('inventory-transactions.transfer.branch-to-ho.create', ['hub_id' => $branch->id]),
-            route('inventory-transactions.branch-transfer.create', ['hub_id' => $branch->id]),
             route('inventory-transactions.restock.create', ['hub_id' => $headOffice->id]),
         ];
 
@@ -129,23 +128,12 @@ class InventoryItemsWorkbookTest extends TestCase
         $this->assertStringContainsString('<row r="3" ht="20.1" customHeight="1">', $headerOnlyArchive['xl/worksheets/sheet1.xml']->getContent());
         unset($headerOnlyArchive);
 
-        $secondBranch = StoreHub::create([
-            'name' => 'Branch Two',
-            'code' => 'BR-2',
-            'status' => 'active',
-            'is_head_office' => false,
-        ]);
-        $branchTransfer = $this->actingAs(User::factory()->create(['role' => 'admin']))
+        $this->actingAs(User::factory()->create(['role' => 'admin']))
             ->get(route('inventory-transactions.items-workbook', [
                 'hub_id' => $branch->id,
-                'target_hub_id' => $secondBranch->id,
                 'type' => 'branch_transfer',
-                'reference' => 'B2B-1001',
-                'occurred_on' => '2026-10-15',
             ]))
-            ->assertOk();
-        $branchWorkbook = EventPulloutWorkbook::readInventoryItems($branchTransfer->baseResponse->getFile()->getPathname());
-        $this->assertSame($secondBranch->name, $branchWorkbook['target']);
+            ->assertSessionHasErrors('type');
     }
 
     public function test_exported_inventory_workbook_can_be_imported_with_quantity_and_metadata(): void

@@ -99,11 +99,6 @@
         <a class="btn btn-outline-success mt-3" href="{{ route('catalog.index', ['hub_id' => $selectedHub->id]) }}">Shared Product Catalog</a>
         @endif
         @endcan
-        @if(in_array(auth()->user()?->role, ['admin', 'inventory_staff'], true))
-        <a class="btn btn-outline-primary mt-3" href="{{ route('product-file-requests.index') }}">
-            Review Stock Transfer Requests
-        </a>
-        @endif
     </div>
 
     <div class="card workspace-card p-3 mb-4 bg-white">

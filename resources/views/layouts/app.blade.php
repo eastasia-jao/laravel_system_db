@@ -12,7 +12,6 @@
             'staff-logs.index' => 'Staff Logs',
             'inventory-transactions.index' => 'Transaction Logs',
             'inventory-transactions.return.create' => 'Return Items',
-            'inventory-transactions.branch-transfer.create' => 'Branch Transfer',
             'inventory-transactions.fully-booked.index' => 'Fully Booked Orders',
             'inventory-transactions.restock.create' => 'Restock Inventory',
             'inventory-transactions.transfer.create' => 'Stock Transfer',

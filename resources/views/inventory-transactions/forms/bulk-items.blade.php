@@ -3,7 +3,7 @@
 @endphp
 @php
     $eventWorkbook = $type === 'sponsor_workshop';
-    $inventoryWorkbook = in_array($type, ['stock_transfer', 'branch_transfer', 'restock'], true);
+    $inventoryWorkbook = in_array($type, ['stock_transfer', 'restock'], true);
     $serverWorkbook = $eventWorkbook || $inventoryWorkbook;
     $workbookImportUrl = $eventWorkbook
         ? route('inventory-transactions.sponsor.worksheet.import')

@@ -334,14 +334,6 @@ Route::middleware(['auth', 'trusted-device', 'idle-timeout', 'password.changed']
         ->middleware('can:view-inventory')
         ->name('inventory-transactions.items-workbook.export');
 
-    Route::get('/inventory-transactions/branch-transfer/create', [InventoryTransactionController::class, 'create'])
-        ->middleware('can:view-inventory')
-        ->defaults('type', 'branch_transfer')
-        ->name('inventory-transactions.branch-transfer.create');
-    Route::post('/inventory-transactions/branch-transfer', [InventoryTransactionController::class, 'store'])
-        ->middleware('can:view-inventory')
-        ->name('inventory-transactions.branch-transfer.store');
-
     Route::post('/inventory-transactions/branch-transfer/{batch}/review', [InventoryTransactionController::class, 'reviewBranchTransfer'])
         ->middleware('can:review-branch-transfers')
         ->name('inventory-transactions.branch-transfer.review');

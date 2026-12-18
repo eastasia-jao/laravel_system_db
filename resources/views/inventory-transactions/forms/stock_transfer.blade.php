@@ -2,17 +2,11 @@
 
 @section('content')
 @php
-    $branchTransfer = $type === 'branch_transfer';
     $transferDirection = $transferDirection ?? 'ho_to_branch';
     $transferDirectionLabel = $transferDirection === 'branch_to_ho' ? 'BRANCH to HO' : 'HO to BRANCH';
-    $transferRoute = $branchTransfer
-        ? 'inventory-transactions.branch-transfer.create'
-        : ($transferDirection === 'branch_to_ho'
-            ? 'inventory-transactions.transfer.branch-to-ho.create'
-            : 'inventory-transactions.transfer.ho-to-branch.create');
-    $lockSourceStore = $branchTransfer
-        && auth()->user()?->role === 'sales_associate'
-        && $transferSourceHubs->count() === 1;
+    $transferRoute = $transferDirection === 'branch_to_ho'
+        ? 'inventory-transactions.transfer.branch-to-ho.create'
+        : 'inventory-transactions.transfer.ho-to-branch.create';
 @endphp
 <style>
     .transaction-page-heading {
@@ -77,34 +71,29 @@
     }
 </style>
 <div class="workspace-page inventory-entry-page">
-    <x-page-header class="mb-3" eyebrow="Inventory movement" :title="'Stock Transfer'.($branchTransfer ? ' (BRANCH to BRANCH)' : ' ('.$transferDirectionLabel.')')" :description="$branchTransfer ? 'Submit a branch-to-branch transfer for inventory staff or admin review. Stock changes only after approval.' : 'Transfer products between Head Office and a branch in one transaction.'" icon="fa-truck-ramp-box" />
+    <x-page-header class="mb-3" eyebrow="Inventory movement" :title="'Stock Transfer ('.$transferDirectionLabel.')'" description="Transfer products between Head Office and a branch in one transaction." icon="fa-truck-ramp-box" />
     
-    <form method="POST" action="{{ route($branchTransfer ? 'inventory-transactions.branch-transfer.store' : 'inventory-transactions.store') }}" class="card transaction-form-card shadow-sm rounded-4 p-4">
+    <form method="POST" action="{{ route('inventory-transactions.store') }}" class="card transaction-form-card shadow-sm rounded-4 p-4">
         @csrf
         @include('inventory-transactions.forms.bulk-items')
         <input type="hidden" name="type" value="{{ $type }}">
         <div class="row g-3">
-            @unless($branchTransfer)<input type="hidden" name="transfer_direction" value="{{ $transferDirection }}">@endunless
+            <input type="hidden" name="transfer_direction" value="{{ $transferDirection }}">
             <div class="col-md-4">
-                <label class="form-label">{{ $branchTransfer ? 'Source Store' : ($transferDirection === 'branch_to_ho' ? 'Source Branch' : 'Source Head Office') }}</label>
-                @if($lockSourceStore)
-                    <input type="hidden" name="store_hub_id" value="{{ $transferSourceHubs->first()->id }}">
-                    <input type="text" class="form-control bg-light" value="{{ $transferSourceHubs->first()->name }}" readonly aria-readonly="true">
-                @else
-                    <select name="store_hub_id" id="sourceHub" class="form-select" required onchange="window.location.href='{{ route($transferRoute) }}?hub_id='+this.value">
-                        @if($transferSourceHubs->isEmpty())
-                            <option value="">{{ $branchTransfer || $transferDirection === 'branch_to_ho' ? 'No source branches available' : 'Enable Head Office Mode for an active store first' }}</option>
-                        @endif
-                        @foreach($transferSourceHubs as $hub)
-                            <option value="{{ $hub->id }}" @selected((int) $hubId === $hub->id)>{{ $hub->name }}</option>
-                        @endforeach
-                    </select>
-                @endif
+                <label class="form-label">{{ $transferDirection === 'branch_to_ho' ? 'Source Branch' : 'Source Head Office' }}</label>
+                <select name="store_hub_id" id="sourceHub" class="form-select" required onchange="window.location.href='{{ route($transferRoute) }}?hub_id='+this.value">
+                    @if($transferSourceHubs->isEmpty())
+                        <option value="">{{ $transferDirection === 'branch_to_ho' ? 'No source branches available' : 'Enable Head Office Mode for an active store first' }}</option>
+                    @endif
+                    @foreach($transferSourceHubs as $hub)
+                        <option value="{{ $hub->id }}" @selected((int) $hubId === $hub->id)>{{ $hub->name }}</option>
+                    @endforeach
+                </select>
             </div>
             <div class="col-md-4">
-                <label class="form-label">{{ $branchTransfer ? 'Target Store' : ($transferDirection === 'branch_to_ho' ? 'Target Head Office' : 'Target Branch') }}</label>
+                <label class="form-label">{{ $transferDirection === 'branch_to_ho' ? 'Target Head Office' : 'Target Branch' }}</label>
                 <select name="target_hub_id" class="form-select" required>
-                    <option value="">Select target {{ $branchTransfer ? 'store' : ($transferDirection === 'branch_to_ho' ? 'Head Office' : 'branch') }}</option>
+                    <option value="">Select target {{ $transferDirection === 'branch_to_ho' ? 'Head Office' : 'branch' }}</option>
                     @foreach($allHubs as $hub)
                         @if((int) $hubId !== $hub->id)
                             <option value="{{ $hub->id }}">{{ $hub->name }}</option>
@@ -151,9 +140,7 @@
             <div class="col-md-8"><label class="form-label">Notes</label><textarea name="notes" class="form-control" rows="2" maxlength="150"></textarea></div>
         </div>
         <div class="mt-4">
-            @if(! $branchTransfer || auth()->user()?->can('submit-branch-transfers') || auth()->user()?->can('manage-inventory'))
-                <button class="btn btn-primary">{{ $branchTransfer ? (auth()->user()?->can('manage-inventory') ? 'Transfer Now' : 'Submit for Approval') : 'Save Transfer' }}</button>
-            @endif
+            <button class="btn btn-primary">Save Transfer</button>
             <a href="{{ route('inventory-transactions.index', ['hub_id' => $hubId]) }}" class="btn btn-outline-secondary">Cancel</a>
         </div>
     </form>

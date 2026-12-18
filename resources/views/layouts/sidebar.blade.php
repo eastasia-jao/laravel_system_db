@@ -163,13 +163,6 @@
             </a>
         </li>
         @endcan
-        @can('submit-branch-transfers')
-        <li>
-            <a href="{{ route('inventory-transactions.branch-transfer.create') }}" class="nav-link {{ request()->routeIs('inventory-transactions.branch-transfer.*') ? 'active-link text-primary fw-semibold' : 'text-secondary' }} d-flex align-items-center gap-3 py-2 px-3 rounded-3">
-                <i class="fa-solid fa-right-left"></i> Stock Transfer (Branch to Branch)
-            </a>
-        </li>
-        @endcan
         @endcan
 
         @can('access-sales')

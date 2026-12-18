@@ -237,18 +237,7 @@ class TransactionBulkTest extends TestCase
                 'stock' => 8,
                 'status' => 'active',
             ]);
-            $type = $isHeadOffice ? 'stock_transfer' : 'branch_transfer';
-            if (! $isHeadOffice) {
-                foreach (['10', '2', '1'] as $itemId) {
-                    Product::create([
-                        'name' => 'Product '.$itemId,
-                        'item_id' => $itemId,
-                        'store_hub_id' => $hub->id,
-                        'stock' => 1,
-                        'status' => 'active',
-                    ]);
-                }
-            }
+            $type = 'stock_transfer';
 
             $response = $this->actingAs(User::factory()->create(['role' => 'admin']))
                 ->get(route('inventory-transactions.product-worksheet', [
@@ -257,7 +246,7 @@ class TransactionBulkTest extends TestCase
                 ]))
                 ->assertOk()
                 ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-                ->assertHeader('Content-Disposition', 'attachment; filename="'.\Illuminate\Support\Str::upper(\Illuminate\Support\Str::slug($hub->code, '_')).'_Download_'.($isHeadOffice ? 'StockTrf_HO2B' : 'StockTrf_B2B').'_'.now()->format('Ymd_His').'.xlsx"');
+                ->assertHeader('Content-Disposition', 'attachment; filename="'.\Illuminate\Support\Str::upper(\Illuminate\Support\Str::slug($hub->code, '_')).'_Download_'.($isHeadOffice ? 'StockTrf_HO2B' : 'StockTrf_B2HO').'_'.now()->format('Ymd_His').'.xlsx"');
 
             $file = UploadedFile::fake()->createWithContent('worksheet.xlsx', $response->getContent());
             $rows = XlsxTable::read($file->getRealPath());
@@ -266,16 +255,9 @@ class TransactionBulkTest extends TestCase
                 $rows[0]
             );
             $rows = array_slice($rows, 1);
-            if ($isHeadOffice) {
-                $this->assertSame('000012345678901234567890', $rows[0][2]);
-                $this->assertSame('00007661234567891234567890', $rows[0][1]);
-                $this->assertSame('8', $rows[0][3]);
-            } else {
-                $this->assertSame(
-                    ['1', '2', '10', '000012345678901234567890'],
-                    array_column($rows, 2)
-                );
-            }
+            $this->assertSame('000012345678901234567890', $rows[0][2]);
+            $this->assertSame('00007661234567891234567890', $rows[0][1]);
+            $this->assertSame('8', $rows[0][3]);
         }
     }
 
@@ -309,7 +291,7 @@ class TransactionBulkTest extends TestCase
             ->assertSee('Event operations')
             ->assertSee('Inventory updates')
             ->assertSee('HO ↔ Branch Transfer')
-            ->assertSee('Branch ↔ Branch Transfer')
+            ->assertDontSee('Branch ↔ Branch Transfer')
             ->assertSee('Return record')
             ->assertSee('Recorded by')
             ->assertSee('Store Hub')
@@ -780,9 +762,10 @@ class TransactionBulkTest extends TestCase
     public function test_bulk_controls_render_on_supported_transaction_forms(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']));
-        foreach (['transfer', 'branch-transfer', 'sponsor', 'restock'] as $name) {
+        foreach (['transfer', 'sponsor', 'restock'] as $name) {
             $this->get(route("inventory-transactions.$name.create"))->assertOk()
-                ->assertSee('Import Items (CSV)')->assertSee('Export Selected Items');
+                ->assertSee('Import Items (Excel)')
+                ->assertSee($name === 'sponsor' ? 'Export Selected Items' : 'Export Items (Excel)');
         }
 
         $this->get(route('inventory-transactions.return.create'))->assertOk();
@@ -1280,19 +1263,6 @@ class TransactionBulkTest extends TestCase
         ])->assertSee('Date / Time')
             ->assertSee('03:30 PM')
             ->assertSee('08:00 AM');
-    }
-
-    public function test_branch_transfer_starts_with_the_only_item_delete_button_disabled(): void
-    {
-        $this->actingAs(User::factory()->create(['role' => 'admin']));
-        $this->get(route('inventory-transactions.branch-transfer.create'))
-            ->assertOk()
-            ->assertSee('remove-transfer-item" aria-label="Remove item" disabled', false)
-            ->assertDontSee('Submit for Approval')
-            ->assertSee('transfer-items-header', false)
-            ->assertSee('aria-label="Product"', false)
-            ->assertSee('aria-label="Quantity"', false)
-            ->assertSee('rows.length <= 1', false);
     }
 
     public function test_inventory_workflows_redirect_to_logs_with_popup_messages(): void

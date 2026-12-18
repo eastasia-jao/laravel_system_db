@@ -34,7 +34,7 @@ use Illuminate\Validation\ValidationException;
 
 class InventoryTransactionController extends Controller
 {
-    private const TYPES = ['stock_transfer', 'branch_transfer', 'sponsor_workshop', 'restock', 'return'];
+    private const TYPES = ['stock_transfer', 'sponsor_workshop', 'restock', 'return'];
 
     public function downloadProductWorksheet(Request $request)
     {
@@ -63,7 +63,6 @@ class InventoryTransactionController extends Controller
         $hubCode = Str::upper(Str::slug($hub->code, '_')) ?: (string) $hub->id;
         $typeLabel = match ($validated['type']) {
             'stock_transfer' => $hub->is_head_office ? 'StockTrf_HO2B' : 'StockTrf_B2HO',
-            'branch_transfer' => 'StockTrf_B2B',
             'sponsor_workshop' => 'SponsorWorkshop',
             'restock' => 'Restock',
             'return' => 'Return',
@@ -73,11 +72,7 @@ class InventoryTransactionController extends Controller
         Product::where('store_hub_id', $validated['hub_id'])
             ->where('status', 'active')
             ->when($validated['type'] === 'stock_transfer', fn ($query) => $query->with('stockAllocation'))
-            ->when(
-                $validated['type'] === 'branch_transfer',
-                fn ($query) => $query->orderByCatalog('item_id'),
-                fn ($query) => $query->orderByCatalog(),
-            )
+            ->orderByCatalog()
             ->each(function (Product $product) use (&$rows, $validated) {
                 $row = [
                     $product->description ?: $product->name,
@@ -124,7 +119,7 @@ class InventoryTransactionController extends Controller
     {
         $validated = $request->validate([
             'hub_id' => ['required', 'integer', 'exists:store_hubs,id'],
-            'type' => ['required', Rule::in(['stock_transfer', 'branch_transfer', 'restock'])],
+            'type' => ['required', Rule::in(['stock_transfer', 'restock'])],
             'file' => ['required', 'file', 'mimes:xlsx', 'max:10240'],
         ]);
         $hub = $this->authorizeInventoryWorkbookHub((int) $validated['hub_id']);
@@ -246,7 +241,7 @@ class InventoryTransactionController extends Controller
     {
         return [
             'hub_id' => ['required', 'integer', 'exists:store_hubs,id'],
-            'type' => ['required', Rule::in(['stock_transfer', 'branch_transfer', 'restock'])],
+            'type' => ['required', Rule::in(['stock_transfer', 'restock'])],
             'target_hub_id' => ['nullable', 'integer', 'exists:store_hubs,id'],
             'transfer_direction' => ['nullable', Rule::in(['ho_to_branch', 'branch_to_ho'])],
             'reference' => ['nullable', 'string', 'max:100'],
@@ -287,7 +282,6 @@ class InventoryTransactionController extends Controller
             ? StoreHub::whereKey($data['target_hub_id'])->where('status', 'active')->first()
             : null;
         $title = match ($data['type']) {
-            'branch_transfer' => 'BRANCH TO BRANCH',
             'restock' => 'WAREHOUSE TO HO RESTOCK',
             default => ($data['transfer_direction'] ?? 'ho_to_branch') === 'branch_to_ho' ? 'BRANCH TO HO' : 'HO TO BRANCH',
         };
@@ -305,7 +299,6 @@ class InventoryTransactionController extends Controller
     {
         $hubCode = Str::upper(Str::slug($hub->code, '_')) ?: (string) $hub->id;
         $label = match ($type) {
-            'branch_transfer' => 'StockTrf_B2B',
             'restock' => 'Restock_Warehouse_HO',
             default => 'StockTrf_HO_Branch',
         };
@@ -1518,6 +1511,8 @@ class InventoryTransactionController extends Controller
 
     public function store(Request $request)
     {
+        abort_if($request->input('type') === 'branch_transfer', 404);
+
         // One JSON field avoids PHP max_input_vars truncating large item lists.
         if ($request->has('items_json')) {
             $request->validate(['items_json' => ['required', 'json']]);

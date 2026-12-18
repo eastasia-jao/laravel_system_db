@@ -270,14 +270,6 @@
                     'hub_id' => $nationalHeadOfficeId,
                 ];
             }
-            if (auth()->user()->can('manage-inventory') || auth()->user()->can('submit-branch-transfers')) {
-                $inventoryActionGroups[0]['actions'][] = [
-                    'route' => 'inventory-transactions.branch-transfer.create',
-                    'icon' => 'fa-right-left',
-                    'title' => 'Stock Transfer (Branch to Branch)',
-                    'text' => 'Move stock directly between branches',
-                ];
-            }
         @endphp
         <div class="card inventory-action-panel shadow-sm rounded-4 p-3 mb-3">
             <div class="inventory-action-groups">
@@ -297,16 +289,6 @@
                 @endforeach
             </div>
         </div>
-    @endcan
-
-    @can('submit-branch-transfers')
-        @cannot('manage-inventory')
-            <div class="row row-cols-1 row-cols-md-2 g-3 mb-3 transaction-log-actions">
-                <div class="col"><a href="{{ route('inventory-transactions.branch-transfer.create', ['hub_id' => $hubId]) }}" class="card border-0 shadow-sm rounded-4 p-3 text-decoration-none h-100">
-                    <i class="fa-solid fa-right-left text-primary fs-4 mb-2"></i><strong class="text-dark">Stock Transfer</strong><small class="text-muted">BRANCH to BRANCH</small>
-                </a></div>
-            </div>
-        @endcannot
     @endcan
 
     <div class="card log-filter-card shadow-sm rounded-4 p-3 mb-3">
