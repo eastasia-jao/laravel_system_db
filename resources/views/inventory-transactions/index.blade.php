@@ -1073,9 +1073,17 @@
                                     <div class="transfer-detail-route">
                                         <div class="label"><i class="fa-solid fa-route me-1"></i>Transfer route</div>
                                         <div class="route">
-                                            <span class="text-truncate">{{ $transaction->sourceHub?->name ?? 'Source hub —' }}</span>
+                                            @php
+                                                $detailSourceName = $transaction->sourceDocumentationBranch?->name
+                                                    ?? $transaction->sourceHub?->name
+                                                    ?? '—';
+                                                $detailDestinationName = $transaction->targetDocumentationBranch?->name
+                                                    ?? $transaction->targetHub?->name
+                                                    ?? '—';
+                                            @endphp
+                                            <span class="text-truncate">{{ $detailSourceName }}</span>
                                             <i class="fa-solid fa-arrow-right"></i>
-                                            <span class="text-truncate">{{ $transaction->targetHub?->name ?? 'Destination hub —' }}</span>
+                                            <span class="text-truncate">{{ $detailDestinationName }}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -1210,8 +1218,12 @@
                                         <div class="row g-2">
                                             <div class="col-md-6"><div class="transfer-detail-section p-3 h-100"><div class="small text-muted mb-1">Date</div><strong>{{ $transaction->occurred_on->format('M d, Y') }}</strong></div></div>
                                             <div class="col-md-6"><div class="transfer-detail-section p-3 h-100"><div class="small text-muted mb-1">Recorded by</div><strong>{{ $displayUser?->name ?? $displayUser?->username ?? 'System' }}</strong></div></div>
-                                            <div class="col-md-6"><div class="transfer-detail-section p-3 h-100"><div class="small text-muted mb-1">Source</div><strong>{{ $transaction->sourceDocumentationBranch?->name ?? $transaction->sourceHub?->name ?? '—' }}</strong></div></div>
-                                            <div class="col-md-6"><div class="transfer-detail-section p-3 h-100"><div class="small text-muted mb-1">Destination</div><strong>{{ $transaction->targetDocumentationBranch?->name ?? $transaction->targetHub?->name ?? '—' }}</strong></div></div>
+                                            @php
+                                                $isHoToBranchDetail = (bool) ($transaction->sourceHub?->is_head_office
+                                                    || $transaction->targetDocumentationBranch);
+                                            @endphp
+                                            <div class="col-md-6"><div class="transfer-detail-section p-3 h-100"><div class="small text-muted mb-1">{{ $isHoToBranchDetail ? 'Source Head Office' : 'Source Documentation Branch' }}</div><strong>{{ $transaction->sourceDocumentationBranch?->name ?? $transaction->sourceHub?->name ?? '—' }}</strong></div></div>
+                                            <div class="col-md-6"><div class="transfer-detail-section p-3 h-100"><div class="small text-muted mb-1">{{ $isHoToBranchDetail ? 'Destination Documentation Branch' : 'Destination Head Office' }}</div><strong>{{ $transaction->targetDocumentationBranch?->name ?? $transaction->targetHub?->name ?? '—' }}</strong></div></div>
                                             @if($transaction->notes)
                                                 <div class="col-12"><div class="transfer-detail-section p-3"><div class="small text-muted mb-1">Notes</div><div>{{ $transaction->notes }}</div></div></div>
                                             @endif
