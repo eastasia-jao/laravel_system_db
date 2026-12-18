@@ -3,7 +3,6 @@
 @section('content')
 
 @php
-    $usesWholesalePricing = $displayChannel === 'wholesale';
     $canViewConditionStock = in_array(auth()->user()?->role, ['admin', 'inventory_staff'], true);
 @endphp
 
@@ -187,7 +186,7 @@
                             <th>Brand</th>
                             <th>Retail Department</th>
                             <th>Unit</th>
-                            <th class="text-end">{{ $usesWholesalePricing ? 'Wholesale Price' : 'Retail Price' }}</th>
+                            <th class="text-end">{{ $displayPriceLabel }}</th>
                             @if($canViewConditionStock)
                                 <th class="text-center">Good Items</th>
                                 <th class="text-center">Damaged Items</th>
@@ -218,7 +217,13 @@
                                 </td>
                                 <td>{{ $product->retail_department ?: '-' }}</td>
                                 <td class="text-nowrap">{{ $product->unit_type ?? '-' }}</td>
-                                <td class="text-end product-price-cell">&#8369;{{ number_format($usesWholesalePricing ? $product->wholesale_price : $product->sales_price, 2) }}</td>
+                                <td class="text-end product-price-cell">
+                                    @if($product->display_channel_price === null || $product->display_channel_price === '')
+                                        <span class="text-muted">&mdash;</span>
+                                    @else
+                                        &#8369;{{ number_format((float) $product->display_channel_price, $displayPriceDecimals) }}
+                                    @endif
+                                </td>
                                 @if($canViewConditionStock)
                                     <td class="text-center product-stock-cell">{{ number_format($product->stock ?? 0) }}</td>
                                     <td class="text-center fw-bold text-danger">{{ number_format($product->damaged_stock ?? 0) }}</td>
@@ -269,6 +274,7 @@
 </div>
 
 {{-- ISOLATED NON-NESTED FORMS FOR ROW ACTIONS --}}
+@can('manage-inventory')
 @foreach($products as $product)
     <form id="toggle-form-{{ $product->id }}" action="{{ route('products.toggle', $product->id) }}" method="POST" class="d-none">
         @csrf @method('PATCH')
@@ -278,8 +284,10 @@
         @csrf @method('DELETE')
     </form>
 @endforeach
+@endcan
 
 {{-- EDIT PRODUCT MODALS (MOVED OUTSIDE OF ANY TABLES OR FORMS TO PREVENT INTERACTION LOCKS) --}}
+@can('manage-inventory')
 @foreach($products as $product)
 <div class="modal fade" id="editProductModal{{ $product->id }}" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
@@ -404,14 +412,21 @@
                                         <label class="small fw-bold text-muted">Shopee</label>
                                         <div class="input-group">
                                             <span class="input-group-text bg-light text-muted">₱</span>
-                                            <input type="text" name="shopee_price" value="{{ old('shopee_price', $product->shopee_price) }}" class="form-control">
+                                            <input type="number" step="0.0001" name="shopee_price" value="{{ old('shopee_price', $product->shopee_price) }}" class="form-control">
                                         </div>
                                     </div>
                                     <div class="col-md-4">
                                         <label class="small fw-bold text-muted">Lazada</label>
                                         <div class="input-group">
                                             <span class="input-group-text bg-light text-muted">₱</span>
-                                            <input type="text" name="lazada_price" value="{{ old('lazada_price', $product->lazada_price) }}" class="form-control">
+                                            <input type="number" step="0.0001" name="lazada_price" value="{{ old('lazada_price', $product->lazada_price) }}" class="form-control">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="small fw-bold text-muted">TikTok</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text bg-light text-muted">₱</span>
+                                            <input type="number" step="0.0001" name="tiktok_price" value="{{ old('tiktok_price', $product->tiktok_price) }}" class="form-control">
                                         </div>
                                     </div>
                                 </div>
@@ -429,6 +444,7 @@
     </div>
 </div>
 @endforeach
+@endcan
 
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 

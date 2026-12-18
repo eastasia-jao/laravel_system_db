@@ -92,6 +92,60 @@ class NormalizedInventoryTest extends TestCase
             ->assertViewHas('displayChannelLabel', 'Lazada');
     }
 
+    public function test_product_list_uses_the_selected_sales_channel_price_and_marketplace_precision(): void
+    {
+        $hub = StoreHub::create([
+            'name' => 'Channel Price Head Office',
+            'code' => 'PRICE-HO',
+            'status' => 'active',
+            'is_head_office' => true,
+        ]);
+        $product = Product::create([
+            'store_hub_id' => $hub->id,
+            'item_id' => 'CHANNEL-PRICE-1',
+            'name' => 'Channel Price Product',
+            'sales_price' => 344.30,
+            'wholesale_price' => 400.25,
+            'shopee_price' => 500.1234,
+            'lazada_price' => 594.9504,
+            'tiktok_price' => 612.3456,
+            'stock' => 20,
+            'status' => 'active',
+        ]);
+        $staff = User::factory()->create([
+            'role' => 'sales_marketing_staff',
+            'hub_id' => $hub->id,
+            'sales_channels' => ['online', 'wholesale', 'shopee', 'lazada', 'tiktok'],
+        ]);
+
+        foreach ([
+            'online' => ['Retail Price', '344.30'],
+            'wholesale' => ['Wholesale Price', '400.25'],
+            'shopee' => ['Shopee Price', '500.1234'],
+            'lazada' => ['Lazada Price', '594.9504'],
+            'tiktok' => ['TikTok Price', '612.3456'],
+        ] as $channel => [$label, $price]) {
+            $this->actingAs($staff)->get(route('products.index', ['channel' => $channel]))
+                ->assertOk()
+                ->assertSee($label)
+                ->assertSee('&#8369;'.$price, false)
+                ->assertDontSee('Edit Product:')
+                ->assertViewHas('displayChannel', $channel);
+        }
+
+        $admin = User::factory()->create(['role' => 'admin', 'hub_id' => $hub->id]);
+        $this->actingAs($admin)->put(route('products.update', $product), [
+            'item_id' => 'CHANNEL-PRICE-1',
+            'name' => 'Channel Price Product',
+            'sales_price' => 344.30,
+            'wholesale_price' => 400.25,
+            'shopee_price' => 500.1234,
+            'lazada_price' => 700.9876,
+            'tiktok_price' => 612.3456,
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('700.9876', $product->fresh()->lazada_price);
+    }
+
     public function test_marketplace_product_stock_never_increases_from_replacements_in_another_channel(): void
     {
         $hub = StoreHub::create(['name' => 'Stock Match Hub', 'code' => 'STOCK-MATCH', 'status' => 'active', 'is_head_office' => true]);

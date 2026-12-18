@@ -41,6 +41,16 @@ class ProductController extends Controller
         'tiktok' => 'TikTok',
     ];
 
+    private const SALES_PRICE_FIELDS = [
+        'walk_in' => 'sales_price',
+        'online_store' => 'sales_price',
+        'online' => 'sales_price',
+        'wholesale' => 'wholesale_price',
+        'shopee' => 'shopee_price',
+        'lazada' => 'lazada_price',
+        'tiktok' => 'tiktok_price',
+    ];
+
     public function index(Request $request)
     {
         $user = auth()->user();
@@ -82,6 +92,15 @@ class ProductController extends Controller
         $displayChannelLabel = $displayChannel
             ? self::SALES_STOCK_CHANNELS[$displayChannel]
             : 'Available Stock';
+        $displayPriceField = self::SALES_PRICE_FIELDS[$displayChannel] ?? 'sales_price';
+        $displayPriceLabel = match ($displayPriceField) {
+            'wholesale_price' => 'Wholesale Price',
+            'shopee_price' => 'Shopee Price',
+            'lazada_price' => 'Lazada Price',
+            'tiktok_price' => 'TikTok Price',
+            default => 'Retail Price',
+        };
+        $displayPriceDecimals = in_array($displayPriceField, ['shopee_price', 'lazada_price', 'tiktok_price'], true) ? 4 : 2;
 
         if ($isSalesAssociate) {
             $requestedHubId = $request->query('hub_id');
@@ -127,11 +146,12 @@ class ProductController extends Controller
         }
 
         $products = $query->orderByCatalog('item_id')->paginate(50)->appends($request->query());
-        $products->getCollection()->each(function (Product $product) use ($displayChannel) {
+        $products->getCollection()->each(function (Product $product) use ($displayChannel, $displayPriceField) {
             $allocated = $displayChannel === 'walk_in'
                 ? $product->unallocatedStock()
                 : (int) ($displayChannel ? ($product->stockAllocation?->{$displayChannel} ?? 0) : 0);
             $product->setAttribute('allocated_available_stock', max(0, $allocated));
+            $product->setAttribute('display_channel_price', $product->{$displayPriceField});
         });
 
         $brands = Brand::all();
@@ -142,7 +162,8 @@ class ProductController extends Controller
 
         return view('products.index', compact(
             'products', 'productHubs', 'selectedHub', 'brands', 'groups', 'departments', 'unitTypes', 'baseUnits',
-            'displayChannel', 'displayChannelLabel', 'displayChannelOptions', 'isSalesAssociate'
+            'displayChannel', 'displayChannelLabel', 'displayChannelOptions', 'displayPriceLabel',
+            'displayPriceDecimals', 'isSalesAssociate'
         ));
     }
 
@@ -233,6 +254,10 @@ class ProductController extends Controller
             'unit_type' => 'nullable|string|max:255',
             'cost_price' => 'nullable|numeric|min:0',
             'sales_price' => 'nullable|numeric|min:0',
+            'wholesale_price' => 'nullable|numeric|min:0',
+            'shopee_price' => 'nullable|numeric|min:0',
+            'lazada_price' => 'nullable|numeric|min:0',
+            'tiktok_price' => 'nullable|numeric|min:0',
         ]);
 
         $product->update($validated);
@@ -538,7 +563,7 @@ class ProductController extends Controller
             if ($columns['barcode'] >= 0 && trim((string) ($columnValue($row, 'barcode') ?? '')) !== '') {
                 $productData['barcode'] = CsvIdentifier::read($columnValue($row, 'barcode'), 'Barcode');
             }
-            foreach (['cost_price', 'sales_price', 'wholesale_price', 'shopee_price', 'lazada_price'] as $field) {
+            foreach (['cost_price', 'sales_price', 'wholesale_price', 'shopee_price', 'lazada_price', 'tiktok_price'] as $field) {
                 if ($columns[$field] >= 0 && trim((string) ($columnValue($row, $field) ?? '')) !== '') {
                     $productData[$field] = $cleanPrice($columnValue($row, $field));
                 }

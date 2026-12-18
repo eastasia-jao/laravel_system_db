@@ -45,9 +45,9 @@ class Product extends Model
         'cost_price' => 'decimal:2',
         'sales_price' => 'decimal:2',
         'wholesale_price' => 'decimal:2',
-        'shopee_price' => 'decimal:2',
-        'lazada_price' => 'decimal:2',
-        'tiktok_price' => 'decimal:2',
+        'shopee_price' => 'decimal:4',
+        'lazada_price' => 'decimal:4',
+        'tiktok_price' => 'decimal:4',
     ];
 
     public function storeHub()
