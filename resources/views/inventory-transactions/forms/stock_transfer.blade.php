@@ -218,7 +218,21 @@
                 item.label.toLowerCase() === value
             );
             hidden.value = product ? product.id : '';
-            input.setCustomValidity(product ? '' : 'Select a product from the search suggestions.');
+            const condition = row.querySelector('[name$="[stock_condition]"]')?.value;
+            const duplicate = product && [...container.querySelectorAll('.transfer-item')]
+                .some(otherRow => {
+                    if (otherRow === row || otherRow.querySelector('.product-id')?.value !== String(product.id)) return false;
+                    const otherCondition = otherRow.querySelector('[name$="[stock_condition]"]')?.value;
+                    return @json($transferDirection) !== 'branch_to_ho' || otherCondition === condition;
+                });
+            if (!product) {
+                input.setCustomValidity('Select a product from the search suggestions.');
+            } else if (duplicate) {
+                hidden.value = '';
+                input.setCustomValidity('This product is already selected. Choose another product or update the existing quantity.');
+            } else {
+                input.setCustomValidity('');
+            }
         });
     };
 

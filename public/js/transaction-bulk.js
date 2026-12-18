@@ -269,6 +269,9 @@ export function setupBulkItems({ products, type, hubCode, endpoint, transferDire
         product_id: row.querySelector('.product-id').value,
         quantity: row.querySelector('[name$="[quantity]"]').value,
         ...(type === 'return' ? { condition: row.querySelector('select').value } : {}),
+        ...((type === 'stock_transfer' || type === 'branch_transfer') && row.querySelector('[name$="[stock_condition]"]') ? {
+            stock_condition: row.querySelector('[name$="[stock_condition]"]').value
+        } : {}),
         ...(type === 'sponsor_workshop' ? {
             stock_condition: row.querySelector('[name$="[stock_condition]"]').value,
             pullout_qty: row.querySelector('[name$="[pullout_qty]"]').value
@@ -351,6 +354,17 @@ export function setupBulkItems({ products, type, hubCode, endpoint, transferDire
             }
             updateProgress(82);
             importLoadingText.textContent = 'Adding imported items to the form...';
+            if (type === 'stock_transfer' || type === 'branch_transfer') {
+                const merged = new Map();
+                items.forEach(item => {
+                    const condition = item.stock_condition ? `|${item.stock_condition}` : '';
+                    const key = `${item.product_id}${condition}`;
+                    const existing = merged.get(key);
+                    if (existing) existing.quantity = Number(existing.quantity || 0) + Number(item.quantity || 0);
+                    else merged.set(key, { ...item });
+                });
+                items = [...merged.values()];
+            }
             const fragment = document.createDocumentFragment();
             for (let start = 0; start < items.length; start += 50) {
                 const batch = items.slice(start, start + 50);
@@ -359,7 +373,11 @@ export function setupBulkItems({ products, type, hubCode, endpoint, transferDire
                     const conditionSelect = type === 'sponsor_workshop'
                         ? row.querySelector('[name$="[stock_condition]"]')
                         : null;
+                    const stockConditionSelect = (type === 'stock_transfer' || type === 'branch_transfer')
+                        ? row.querySelector('[name$="[stock_condition]"]')
+                        : null;
                     if (conditionSelect) conditionSelect.value = item.stock_condition;
+                    if (stockConditionSelect) stockConditionSelect.value = item.stock_condition || 'good';
                     const product = byId.get(String(item.product_id));
                     search.value = conditionSelect
                         ? productLabel(product, item.stock_condition)
