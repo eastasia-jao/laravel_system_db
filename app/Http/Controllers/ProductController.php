@@ -878,8 +878,11 @@ class ProductController extends Controller
                 ->limit(500)
                 ->get();
             if ($stockChannel === 'walk_in') {
-                $page->each(function (Product $product): void {
+                $page->each(function (Product $product) use ($request): void {
                     $available = $product->unallocatedStock();
+                    if ($request->boolean('transfer_available')) {
+                        $available += max(0, (int) $product->damaged_stock);
+                    }
                     $product->setAttribute('channel_available_stock', $available);
                     $product->setAttribute('transfer_available_stock', $available);
                     $product->setAttribute('stock', $available);
@@ -952,10 +955,13 @@ class ProductController extends Controller
         });
 
         if ($stockChannel && $products->isNotEmpty()) {
-            $products->each(function (Product $product) use ($stockChannel) {
+            $products->each(function (Product $product) use ($stockChannel, $request) {
                 $availableStock = $stockChannel === 'walk_in'
                     ? $product->unallocatedStock()
                     : $product->channelAvailableStock($stockChannel, false);
+                if ($stockChannel === 'walk_in' && $request->boolean('transfer_available')) {
+                    $availableStock += max(0, (int) $product->damaged_stock);
+                }
                 $product->setAttribute(
                     'channel_available_stock',
                     $availableStock

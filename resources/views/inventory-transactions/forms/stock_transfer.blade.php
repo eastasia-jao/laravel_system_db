@@ -204,7 +204,7 @@
         container,
         dataList,
         productOptions,
-        @json(route('hub.products.search.ajax', ['hubId' => $hubId ?? 0, 'stock_channel' => $type === 'stock_transfer' ? 'walk_in' : null])),
+        @json(route('hub.products.search.ajax', ['hubId' => $hubId ?? 0, 'stock_channel' => $type === 'stock_transfer' ? 'walk_in' : null, 'transfer_available' => $type === 'stock_transfer' ? 1 : null])),
         false,
         transferProductLabel
     );
