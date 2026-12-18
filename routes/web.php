@@ -262,6 +262,7 @@ Route::middleware(['auth', 'trusted-device', 'idle-timeout', 'password.changed']
         Route::post('/inventory-transactions/national-pullout/worksheet/excel/export', [NationalPulloutController::class, 'exportExcelWorksheet'])->name('national-pullouts.export-excel-worksheet');
         Route::get('/inventory-transactions/national-pullout/{nationalPullout}/export', [NationalPulloutController::class, 'export'])->name('national-pullouts.export');
         Route::prefix('products')->name('products.')->group(function () {
+            Route::post('/bulk-deactivate', [ProductController::class, 'bulkDeactivate'])->name('bulk-deactivate');
             Route::post('/bulk-destroy', [ProductController::class, 'bulkDestroy'])->middleware('can:full-access')->name('bulk-destroy');
             Route::patch('/{id}/toggle', [ProductController::class, 'toggleStatus'])->name('toggle');
         });

@@ -42,6 +42,7 @@ class StockAllocationHeadOfficeScopeTest extends TestCase
             ->assertDontSee('Good Stock:')
             ->assertDontSee('Damaged Stock:')
             ->assertSee('max="47"', false);
+        $this->assertSame(7, substr_count($response->getContent(), '<col class="channel-column">'));
 
         $this->post(route('stock-allocation.update'), [
             'hub_id' => $headOffice->id,

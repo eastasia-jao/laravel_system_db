@@ -138,7 +138,6 @@
                         <col class="channel-column">
                         <col class="channel-column">
                         <col class="channel-column">
-                        <col class="channel-column">
                         <col class="remaining-column">
                     </colgroup>
                     <thead class="small text-uppercase">

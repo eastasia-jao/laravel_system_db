@@ -777,6 +777,25 @@ class ProductController extends Controller
         return redirect()->back()->with('success', 'Selected products deleted successfully.');
     }
 
+    public function bulkDeactivate(Request $request)
+    {
+        $validated = $request->validate([
+            'product_ids' => ['required', 'array', 'min:1'],
+            'product_ids.*' => ['required', 'integer', 'distinct', 'exists:products,id'],
+        ]);
+
+        $productIds = array_values(array_unique(array_map('intval', $validated['product_ids'])));
+        $deactivated = Product::whereIn('id', $productIds)
+            ->where('status', 'active')
+            ->update(['status' => 'inactive']);
+
+        if ($deactivated === 0) {
+            return redirect()->back()->with('success', 'The selected product items are already inactive.');
+        }
+
+        return redirect()->back()->with('success', $deactivated.' selected product item(s) deactivated successfully.');
+    }
+
     public function toggle($id)
     {
         $product = Product::findOrFail($id);
