@@ -88,7 +88,7 @@
             @endif
             <div class="col-md-3">
                 <label class="small text-muted fw-bold"><i class="fa-solid fa-magnifying-glass me-1"></i>SEARCH PRODUCTS</label>
-                <input name="search" value="{{ request('search') }}" class="form-control" placeholder="Product name, item ID, or barcode">
+                <input name="search" value="{{ request('search') }}" class="form-control" placeholder="Product name, description, item ID, or barcode">
             </div>
             <div class="col-md-2">
                 <label class="small text-muted fw-bold"><i class="fa-solid fa-calendar-day me-1"></i>SOLD FROM</label>

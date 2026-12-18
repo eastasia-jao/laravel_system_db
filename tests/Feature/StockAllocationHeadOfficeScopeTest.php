@@ -99,6 +99,50 @@ class StockAllocationHeadOfficeScopeTest extends TestCase
             ->assertSee('<option value="">All stores</option>', false);
     }
 
+    public function test_stock_allocation_search_matches_product_description_on_screen_and_in_export(): void
+    {
+        $headOffice = StoreHub::create(['name' => 'Head Office', 'code' => 'HO-DESCRIPTION', 'status' => 'active', 'is_head_office' => true]);
+        Product::create([
+            'store_hub_id' => $headOffice->id,
+            'item_id' => 'DESC-MATCH',
+            'name' => 'Matching Product',
+            'description' => 'Archival cotton paper for watercolor studies',
+            'stock' => 10,
+            'status' => 'active',
+        ]);
+        Product::create([
+            'store_hub_id' => $headOffice->id,
+            'item_id' => 'DESC-OTHER',
+            'name' => 'Other Product',
+            'description' => 'Synthetic brush set',
+            'stock' => 10,
+            'status' => 'active',
+        ]);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->get(route('stock-allocation.index', ['hub_id' => $headOffice->id, 'search' => 'watercolor']))
+            ->assertOk()
+            ->assertSee('Matching Product')
+            ->assertDontSee('Other Product')
+            ->assertSee('Product name, description, item ID, or barcode');
+
+        $export = $this->actingAs($admin)->post(route('stock-allocation.export'), [
+            'hub_id' => $headOffice->id,
+            'search' => 'watercolor',
+            'export_scope' => 'all',
+        ]);
+        $export->assertOk();
+        $path = tempnam(sys_get_temp_dir(), 'allocation-description-search') ?: '/tmp/allocation-description-search.xlsx';
+        file_put_contents($path, $export->getContent());
+        $rows = XlsxTable::read($path);
+        @unlink($path);
+
+        $this->assertSame(['ITEM ID', 'Product Name'], array_slice($rows[0], 0, 2));
+        $this->assertCount(2, $rows);
+        $this->assertSame('Matching Product', $rows[1][1]);
+    }
+
     public function test_non_head_office_hub_cannot_be_opened_in_stock_allocations(): void
     {
         $branch = StoreHub::create(['name' => 'Branch Store', 'code' => 'BR-ALLOC', 'status' => 'active', 'is_head_office' => false]);

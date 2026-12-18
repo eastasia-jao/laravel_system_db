@@ -63,7 +63,7 @@ class StockAllocationController extends Controller
             ->when($request->filled('search'), function ($builder) use ($request) {
                 $search = $request->string('search')->toString();
                 $builder->whereHas('catalogProduct', function ($nested) use ($search) {
-                    KeywordSearch::apply($nested, $search, ['name', 'item_id', 'barcode']);
+                    KeywordSearch::apply($nested, $search, ['name', 'description', 'item_id', 'barcode']);
                 });
             })
             ->when($hasSoldDateRange, function ($builder) use ($soldFrom, $soldTo) {
@@ -155,7 +155,7 @@ class StockAllocationController extends Controller
             $query->whereIn('id', $selectedIds);
         } elseif (filled($validated['search'] ?? null)) {
             $search = (string) $validated['search'];
-            $query->whereHas('catalogProduct', fn ($builder) => KeywordSearch::apply($builder, $search, ['name', 'item_id', 'barcode']));
+            $query->whereHas('catalogProduct', fn ($builder) => KeywordSearch::apply($builder, $search, ['name', 'description', 'item_id', 'barcode']));
         }
 
         $rows = [[
