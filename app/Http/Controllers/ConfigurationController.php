@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Brand;
 use App\Models\Department;
+use App\Models\DocumentationBranch;
 use App\Models\Group;
 use App\Models\Product;
 use App\Models\StoreHub;
@@ -17,11 +18,35 @@ class ConfigurationController extends Controller
     {
         // Optimized native pagination with global A-Z sorting
         $hubs = StoreHub::orderBy('name', 'asc')->paginate(10, ['*'], 'hubs_page');
+        $documentationBranches = DocumentationBranch::orderBy('name')->paginate(10, ['*'], 'documentation_branches_page');
         $brands = Brand::orderBy('brand_name', 'asc')->paginate(10, ['*'], 'brand_page');
         $departments = Department::orderBy('name', 'asc')->paginate(10, ['*'], 'dept_page');
         $groups = Group::orderBy('name', 'asc')->paginate(10, ['*'], 'group_page');
         $unitTypes = DB::table('unit_types')->orderBy('abbreviation', 'asc')->paginate(10, ['*'], 'unit_page');
-        return view('configuration', compact('hubs', 'brands', 'unitTypes', 'departments', 'groups'));
+        return view('configuration', compact('hubs', 'documentationBranches', 'brands', 'unitTypes', 'departments', 'groups'));
+    }
+
+    public function storeDocumentationBranch(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255', 'unique:documentation_branches,name'],
+            'code' => ['required', 'string', 'max:50', 'unique:documentation_branches,code'],
+        ]);
+
+        DocumentationBranch::create($validated);
+
+        return redirect()->to('/configuration?tab=documentation-branches')
+            ->with('success', 'Documentation branch registered successfully.');
+    }
+
+    public function toggleDocumentationBranchStatus(DocumentationBranch $documentationBranch)
+    {
+        $documentationBranch->update([
+            'status' => $documentationBranch->status === 'active' ? 'inactive' : 'active',
+        ]);
+
+        return redirect()->to('/configuration?tab=documentation-branches')
+            ->with('success', 'Documentation branch status updated successfully.');
     }
 
     public function storeHub(Request $request)

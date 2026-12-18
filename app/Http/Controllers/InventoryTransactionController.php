@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\EventPullout;
+use App\Models\DocumentationBranch;
 use App\Models\FullyBookedOrder;
 use App\Models\InventoryTransaction;
 use App\Models\NationalProduct;
@@ -932,7 +933,7 @@ class InventoryTransactionController extends Controller
             : collect();
 
         $transactions = InventoryTransaction::with([
-            'product', 'storeHub', 'sourceHub', 'targetHub', 'creator',
+            'product', 'storeHub', 'sourceHub', 'targetHub', 'sourceDocumentationBranch', 'targetDocumentationBranch', 'creator',
             'nationalProduct', 'nationalPullout', 'nationalPulloutItem',
             'salesTransaction.user', 'salesTransaction.confirmedBy', 'salesTransaction.refundedBy',
             'salesTransaction.items.replacements.reviewer',
@@ -1414,12 +1415,10 @@ class InventoryTransactionController extends Controller
             $hubId = ($hubs->firstWhere('id', $hubId) ?: $hubs->first())?->id;
         }
         if ($type === 'stock_transfer') {
-            $hubs = $transferDirection === 'branch_to_ho'
-                ? $allHubs->filter(fn (StoreHub $hub) => ! $hub->is_head_office)->values()
-                : $headOffices;
-            $allHubs = $transferDirection === 'branch_to_ho'
-                ? $headOffices
-                : $allHubs->filter(fn (StoreHub $hub) => ! $hub->is_head_office)->values();
+            $hubs = $headOffices;
+            $allHubs = $headOffices;
+            $selectedHeadOffice = $headOffices->firstWhere('id', $hubId) ?: $headOffices->first();
+            $hubId = $selectedHeadOffice?->id;
         }
         if ($type === 'restock') {
             $selectedHeadOffice = $headOffices->firstWhere('id', $hubId) ?: $headOffices->first();
@@ -1483,6 +1482,9 @@ class InventoryTransactionController extends Controller
             ? 'fully_booked'
             : ($request->input('activity_type') === 'fully_booked' && $canUseFullyBookedForm ? 'fully_booked' : 'event');
         $fullyBookedOrderSearch = trim((string) $request->query('fully_booked_order_search', ''));
+        $documentationBranches = $type === 'stock_transfer'
+            ? DocumentationBranch::where('status', 'active')->orderBy('name')->get()
+            : collect();
         $fullyBookedOrders = $canManageEvent
             ? FullyBookedOrder::with(['storeHub', 'salesStaff', 'attachments'])
                 ->whereNull('pulled_out_at')
@@ -1505,7 +1507,7 @@ class InventoryTransactionController extends Controller
             'selectedHub', 'transferReference', 'sponsorReference', 'restockReference',
             'transferDirection', 'fullyBookedStaff', 'canManageEvent', 'canSubmitFullyBooked',
             'canUseFullyBookedForm', 'activityType', 'fullyBookedOrders', 'fullyBookedStores',
-            'sponsorProductOptions', 'fullyBookedOrderSearch'
+            'sponsorProductOptions', 'fullyBookedOrderSearch', 'documentationBranches'
         ));
     }
 
@@ -1634,14 +1636,12 @@ class InventoryTransactionController extends Controller
         $validated = $request->validate([
             'type' => ['required', Rule::in(['stock_transfer', 'branch_transfer'])],
             'store_hub_id' => ['required', 'exists:store_hubs,id'],
-            'target_hub_id' => ['required', 'exists:store_hubs,id', 'different:store_hub_id'],
             'transfer_direction' => ['required_if:type,stock_transfer', Rule::in(['ho_to_branch', 'branch_to_ho'])],
+            'target_hub_id' => ['nullable', 'required_if:type,branch_transfer', 'exists:store_hubs,id'],
+            'source_documentation_branch_id' => ['nullable', 'exists:documentation_branches,id'],
+            'target_documentation_branch_id' => ['nullable', 'exists:documentation_branches,id'],
             'occurred_on' => ['required', 'date'],
-            'reference' => [
-                'nullable',
-                'string',
-                'max:100',
-            ],
+            'reference' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:150'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'exists:products,id'],
@@ -1649,6 +1649,28 @@ class InventoryTransactionController extends Controller
             'items.*.stock_condition' => ['nullable', Rule::in(['good', 'damaged'])],
         ]);
         $sourceHub = StoreHub::findOrFail((int) $validated['store_hub_id']);
+        if ($validated['type'] === 'stock_transfer') {
+            $direction = $validated['transfer_direction'];
+            $documentationField = $direction === 'ho_to_branch'
+                ? 'target_documentation_branch_id'
+                : 'source_documentation_branch_id';
+            if (empty($validated[$documentationField])) {
+                throw ValidationException::withMessages([$documentationField => 'Select an active documentation branch.']);
+            }
+            if (! DocumentationBranch::whereKey($validated[$documentationField])->where('status', 'active')->exists()) {
+                throw ValidationException::withMessages([$documentationField => 'Select an active documentation branch.']);
+            }
+            if (! StoreHub::whereKey($validated['store_hub_id'])->where('status', 'active')->where('is_head_office', true)->exists()) {
+                throw ValidationException::withMessages(['store_hub_id' => 'Select an active Head Office.']);
+            }
+            if ($direction === 'branch_to_ho') {
+                foreach ($validated['items'] as $item) {
+                    if (! in_array($item['stock_condition'] ?? null, ['good', 'damaged'], true)) {
+                        throw ValidationException::withMessages(['items' => 'Good or Damaged stock condition is required for each received item.']);
+                    }
+                }
+            }
+        }
         $submittedReference = (string) ($validated['reference'] ?? '');
         $sourceHubCode = $this->transferReferenceHubCode($sourceHub->code);
         $referencePattern = '/^TRF-'.preg_quote($sourceHubCode, '/').'-\d{8}-\d{6}-[A-F0-9]{6}$/';
@@ -1663,22 +1685,63 @@ class InventoryTransactionController extends Controller
         $transferBatchId = (string) Str::uuid();
         DB::transaction(function () use ($validated, $transferBatchId, $isImmediateBranchTransfer) {
             if ($validated['type'] === 'stock_transfer') {
-                $sourceIsHeadOffice = $validated['transfer_direction'] === 'ho_to_branch';
-                if (! StoreHub::whereKey($validated['store_hub_id'])->where('status', 'active')->where('is_head_office', $sourceIsHeadOffice)->exists()) {
-                    throw ValidationException::withMessages([
-                        'store_hub_id' => $sourceIsHeadOffice
-                            ? 'Select an active store with Head Office Mode enabled.'
-                            : 'Select an active source branch.',
+                $sourceProducts = Product::where('store_hub_id', $validated['store_hub_id'])
+                    ->whereIn('id', collect($validated['items'])->pluck('product_id'))
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+                $direction = $validated['transfer_direction'];
+
+                $groupedItems = collect($validated['items'])->groupBy(function ($item) use ($direction) {
+                    return $direction === 'branch_to_ho'
+                        ? (string) $item['product_id'].'|'.($item['stock_condition'] ?? '')
+                        : (string) $item['product_id'];
+                });
+
+                foreach ($groupedItems as $key => $rows) {
+                    [$productId, $condition] = array_pad(explode('|', (string) $key), 2, null);
+                    $product = $sourceProducts->get((int) $productId);
+                    if (! $product) {
+                        throw ValidationException::withMessages(['items' => 'One or more selected products do not belong to Head Office.']);
+                    }
+                    $quantity = (int) $rows->sum('quantity');
+
+                    if ($direction === 'ho_to_branch') {
+                        if ($product->unallocatedStock() < $quantity) {
+                            throw ValidationException::withMessages(['items' => "Not enough unallocated physical stock for {$product->name}."]);
+                        }
+                        $product->decrement('stock', $quantity);
+                    } elseif ($condition === 'damaged') {
+                        $product->increment('damaged_stock', $quantity);
+                    } else {
+                        $product->increment('stock', $quantity);
+                    }
+
+                    InventoryTransaction::create([
+                        'type' => 'stock_transfer',
+                        'reference' => $validated['reference'] ?? null,
+                        'transfer_batch_id' => $transferBatchId,
+                        'status' => 'approved',
+                        'store_hub_id' => $product->store_hub_id,
+                        'product_id' => $product->id,
+                        'source_hub_id' => $direction === 'ho_to_branch' ? $validated['store_hub_id'] : null,
+                        'target_hub_id' => $direction === 'branch_to_ho' ? $validated['store_hub_id'] : null,
+                        'source_documentation_branch_id' => $direction === 'branch_to_ho'
+                            ? $validated['source_documentation_branch_id']
+                            : null,
+                        'target_documentation_branch_id' => $direction === 'ho_to_branch'
+                            ? $validated['target_documentation_branch_id']
+                            : null,
+                        'condition' => $direction === 'branch_to_ho' ? $condition : 'good',
+                        'quantity' => $quantity,
+                        'occurred_on' => $validated['occurred_on'],
+                        'notes' => $validated['notes'] ?? null,
+                        'created_by' => auth()->id(),
                     ]);
                 }
-                if (! StoreHub::whereKey($validated['target_hub_id'])->where('status', 'active')->where('is_head_office', ! $sourceIsHeadOffice)->exists()) {
-                    throw ValidationException::withMessages([
-                        'target_hub_id' => $sourceIsHeadOffice
-                            ? 'Select an active destination branch.'
-                            : 'Select an active destination Head Office.',
-                    ]);
-                }
+                return;
             }
+
             if ($validated['type'] === 'branch_transfer') {
                 foreach (['store_hub_id', 'target_hub_id'] as $field) {
                     if (! StoreHub::whereKey($validated[$field])->where('status', 'active')->where('is_head_office', false)->exists()) {
@@ -1723,16 +1786,15 @@ class InventoryTransactionController extends Controller
                     ]);
                 }
 
-                if ($validated['type'] === 'stock_transfer' || $isImmediateBranchTransfer) {
+                if ($isImmediateBranchTransfer) {
                     $product->decrement('stock', $quantity);
                     $targetProduct->increment('stock', $quantity);
                 }
-                $isApproved = $validated['type'] === 'stock_transfer' || $isImmediateBranchTransfer;
                 InventoryTransaction::create([
                     'type' => $validated['type'],
                     'reference' => $validated['reference'] ?? null,
                     'transfer_batch_id' => $transferBatchId,
-                    'status' => $isApproved ? 'approved' : 'pending',
+                    'status' => $isImmediateBranchTransfer ? 'approved' : 'pending',
                     'reviewed_by' => $isImmediateBranchTransfer ? auth()->id() : null,
                     'reviewed_at' => $isImmediateBranchTransfer ? now() : null,
                     'store_hub_id' => $product->store_hub_id,

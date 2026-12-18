@@ -9,7 +9,8 @@ class InventoryTransaction extends Model
 {
     protected $fillable = [
         'reference', 'type', 'store_hub_id', 'product_id', 'source_hub_id',
-        'target_hub_id', 'channel', 'source', 'condition', 'quantity', 'pullout_qty',
+        'target_hub_id', 'source_documentation_branch_id', 'target_documentation_branch_id',
+        'channel', 'source', 'condition', 'quantity', 'pullout_qty',
         'occurred_on', 'notes', 'created_by', 'sales_transaction_id',
         'transaction_item_id', 'product_replacement_id',
         'event_pullout_id', 'event_pullout_item_id',
@@ -69,6 +70,16 @@ class InventoryTransaction extends Model
     public function targetHub(): BelongsTo
     {
         return $this->belongsTo(StoreHub::class, 'target_hub_id');
+    }
+
+    public function sourceDocumentationBranch(): BelongsTo
+    {
+        return $this->belongsTo(DocumentationBranch::class, 'source_documentation_branch_id');
+    }
+
+    public function targetDocumentationBranch(): BelongsTo
+    {
+        return $this->belongsTo(DocumentationBranch::class, 'target_documentation_branch_id');
     }
 
     public function creator(): BelongsTo

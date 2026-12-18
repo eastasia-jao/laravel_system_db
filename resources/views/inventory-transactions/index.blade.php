@@ -569,14 +569,20 @@
                     </td>
                     <td class="log-quantity-cell fw-bold">{{ ($isFullyBookedGroup && ! $fullyBookedOrder->pulled_out_at) || $isRejectedSaleGroup || $isRefundedOrderGroup ? '—' : $group->sum('quantity') }}</td>
                     <td class="log-transfer-cell">
-                        @if($transaction->sourceHub && $transaction->targetHub)
-                            <div class="log-transfer-route" aria-label="Transfer from {{ $transaction->sourceHub->name }} ({{ $transaction->sourceHub->code ?: $transaction->sourceHub->name }}) to {{ $transaction->targetHub->name }} ({{ $transaction->targetHub->code ?: $transaction->targetHub->name }})">
-                                <span class="log-transfer-route-hub" title="{{ $transaction->sourceHub->name }}">{{ $transaction->sourceHub->code ?: $transaction->sourceHub->name }}</span>
+                        @php
+                            $sourceTransferName = $transaction->sourceDocumentationBranch?->name ?? $transaction->sourceHub?->name;
+                            $targetTransferName = $transaction->targetDocumentationBranch?->name ?? $transaction->targetHub?->name;
+                            $sourceTransferCode = $transaction->sourceDocumentationBranch?->code ?? $transaction->sourceHub?->code;
+                            $targetTransferCode = $transaction->targetDocumentationBranch?->code ?? $transaction->targetHub?->code;
+                        @endphp
+                        @if($sourceTransferName && $targetTransferName)
+                            <div class="log-transfer-route" aria-label="Transfer from {{ $sourceTransferName }} ({{ $sourceTransferCode ?: $sourceTransferName }}) to {{ $targetTransferName }} ({{ $targetTransferCode ?: $targetTransferName }})">
+                                <span class="log-transfer-route-hub" title="{{ $sourceTransferName }}">{{ $sourceTransferCode ?: $sourceTransferName }}</span>
                                 <span class="log-transfer-route-arrow" aria-hidden="true"><i class="fa-solid fa-arrow-right-long"></i></span>
-                                <span class="log-transfer-route-hub" title="{{ $transaction->targetHub->name }}">{{ $transaction->targetHub->code ?: $transaction->targetHub->name }}</span>
+                                <span class="log-transfer-route-hub" title="{{ $targetTransferName }}">{{ $targetTransferCode ?: $targetTransferName }}</span>
                             </div>
-                        @elseif($transaction->sourceHub || $transaction->targetHub)
-                            <div class="log-transfer-route is-single"><span class="log-transfer-route-hub" title="{{ $transaction->sourceHub?->name ?? $transaction->targetHub?->name }}">{{ ($transaction->sourceHub?->code ?: $transaction->targetHub?->code) ?: ($transaction->sourceHub?->name ?? $transaction->targetHub?->name) }}</span></div>
+                        @elseif($sourceTransferName || $targetTransferName)
+                            <div class="log-transfer-route is-single"><span class="log-transfer-route-hub" title="{{ $sourceTransferName ?? $targetTransferName }}">{{ ($sourceTransferCode ?: $targetTransferCode) ?: ($sourceTransferName ?? $targetTransferName) }}</span></div>
                         @else
                             <span class="log-cell-empty">—</span>
                         @endif
@@ -1204,8 +1210,8 @@
                                         <div class="row g-2">
                                             <div class="col-md-6"><div class="transfer-detail-section p-3 h-100"><div class="small text-muted mb-1">Date</div><strong>{{ $transaction->occurred_on->format('M d, Y') }}</strong></div></div>
                                             <div class="col-md-6"><div class="transfer-detail-section p-3 h-100"><div class="small text-muted mb-1">Recorded by</div><strong>{{ $displayUser?->name ?? $displayUser?->username ?? 'System' }}</strong></div></div>
-                                            <div class="col-md-6"><div class="transfer-detail-section p-3 h-100"><div class="small text-muted mb-1">Source Hub</div><strong>{{ $transaction->sourceHub?->name ?? '—' }}</strong></div></div>
-                                            <div class="col-md-6"><div class="transfer-detail-section p-3 h-100"><div class="small text-muted mb-1">Destination Hub</div><strong>{{ $transaction->targetHub?->name ?? '—' }}</strong></div></div>
+                                            <div class="col-md-6"><div class="transfer-detail-section p-3 h-100"><div class="small text-muted mb-1">Source</div><strong>{{ $transaction->sourceDocumentationBranch?->name ?? $transaction->sourceHub?->name ?? '—' }}</strong></div></div>
+                                            <div class="col-md-6"><div class="transfer-detail-section p-3 h-100"><div class="small text-muted mb-1">Destination</div><strong>{{ $transaction->targetDocumentationBranch?->name ?? $transaction->targetHub?->name ?? '—' }}</strong></div></div>
                                             @if($transaction->notes)
                                                 <div class="col-12"><div class="transfer-detail-section p-3"><div class="small text-muted mb-1">Notes</div><div>{{ $transaction->notes }}</div></div></div>
                                             @endif

@@ -46,7 +46,7 @@
     .transfer-items-header,
     .transfer-item {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 150px 42px;
+        grid-template-columns: minmax(0, 1fr) 150px @if($transferDirection === 'branch_to_ho') 150px @endif 42px;
         gap: 0.5rem;
         align-items: center;
     }
@@ -65,7 +65,7 @@
     @media (max-width: 575.98px) {
         .transfer-items-header,
         .transfer-item {
-            grid-template-columns: minmax(0, 1fr) 90px 38px;
+            grid-template-columns: minmax(0, 1fr) 90px @if($transferDirection === 'branch_to_ho') 110px @endif 38px;
             gap: 0.35rem;
         }
     }
@@ -80,26 +80,40 @@
         <div class="row g-3">
             <input type="hidden" name="transfer_direction" value="{{ $transferDirection }}">
             <div class="col-md-4">
-                <label class="form-label">{{ $transferDirection === 'branch_to_ho' ? 'Source Branch' : 'Source Head Office' }}</label>
-                <select name="store_hub_id" id="sourceHub" class="form-select" required onchange="window.location.href='{{ route($transferRoute) }}?hub_id='+this.value">
-                    @if($transferSourceHubs->isEmpty())
-                        <option value="">{{ $transferDirection === 'branch_to_ho' ? 'No source branches available' : 'Enable Head Office Mode for an active store first' }}</option>
-                    @endif
-                    @foreach($transferSourceHubs as $hub)
-                        <option value="{{ $hub->id }}" @selected((int) $hubId === $hub->id)>{{ $hub->name }}</option>
-                    @endforeach
-                </select>
+                @if($transferDirection === 'branch_to_ho')
+                    <label class="form-label">Source Documentation Branch</label>
+                    <select name="source_documentation_branch_id" class="form-select" required>
+                        <option value="">Select documentation branch</option>
+                        @foreach($documentationBranches as $branch)
+                            <option value="{{ $branch->id }}">{{ $branch->name }} ({{ $branch->code }})</option>
+                        @endforeach
+                    </select>
+                @else
+                    <label class="form-label">Source Head Office</label>
+                    <select name="store_hub_id" id="sourceHub" class="form-select" required onchange="window.location.href='{{ route($transferRoute) }}?hub_id='+this.value">
+                        @foreach($transferSourceHubs as $hub)
+                            <option value="{{ $hub->id }}" @selected((int) $hubId === $hub->id)>{{ $hub->name }}</option>
+                        @endforeach
+                    </select>
+                @endif
             </div>
             <div class="col-md-4">
-                <label class="form-label">{{ $transferDirection === 'branch_to_ho' ? 'Target Head Office' : 'Target Branch' }}</label>
-                <select name="target_hub_id" class="form-select" required>
-                    <option value="">Select target {{ $transferDirection === 'branch_to_ho' ? 'Head Office' : 'branch' }}</option>
-                    @foreach($allHubs as $hub)
-                        @if((int) $hubId !== $hub->id)
+                @if($transferDirection === 'branch_to_ho')
+                    <label class="form-label">Target Head Office</label>
+                    <select name="store_hub_id" class="form-select" required>
+                        @foreach($allHubs as $hub)
                             <option value="{{ $hub->id }}">{{ $hub->name }}</option>
-                        @endif
-                    @endforeach
-                </select>
+                        @endforeach
+                    </select>
+                @else
+                    <label class="form-label">Target Documentation Branch</label>
+                    <select name="target_documentation_branch_id" class="form-select" required>
+                        <option value="">Select documentation branch</option>
+                        @foreach($documentationBranches as $branch)
+                            <option value="{{ $branch->id }}">{{ $branch->name }} ({{ $branch->code }})</option>
+                        @endforeach
+                    </select>
+                @endif
             </div>
             <div class="col-md-4">
                 <label class="form-label">Transfer Date</label>
@@ -117,6 +131,9 @@
             <div class="transfer-items-header" aria-hidden="true">
                 <span>Product</span>
                 <span>Quantity</span>
+                @if($transferDirection === 'branch_to_ho')
+                    <span>Condition</span>
+                @endif
                 <span></span>
             </div>
             <div class="transfer-item">
@@ -127,6 +144,14 @@
                 <div>
                     <input type="number" name="items[0][quantity]" min="1" class="form-control" aria-label="Quantity" required>
                 </div>
+                @if($transferDirection === 'branch_to_ho')
+                    <div>
+                        <select name="items[0][stock_condition]" class="form-select" required>
+                            <option value="good">Good</option>
+                            <option value="damaged">Damaged</option>
+                        </select>
+                    </div>
+                @endif
                 <div>
                     <button type="button" class="btn btn-outline-danger remove-transfer-item" aria-label="Remove item" disabled><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                 </div>
@@ -214,6 +239,9 @@
             <div><input type="search" class="form-control product-search" list="transferProductOptions" placeholder="Search item code, barcode, or description" autocomplete="off" aria-label="Product" required>
                 <input type="hidden" name="items[${itemIndex}][product_id]" class="product-id"></div>
             <div><input type="number" name="items[${itemIndex}][quantity]" min="1" class="form-control" aria-label="Quantity" required></div>
+            @if($transferDirection === 'branch_to_ho')
+            <div><select name="items[${itemIndex}][stock_condition]" class="form-select" required><option value="good">Good</option><option value="damaged">Damaged</option></select></div>
+            @endif
             <div><button type="button" class="btn btn-outline-danger remove-transfer-item" aria-label="Remove item"><i class="fa-solid fa-trash" aria-hidden="true"></i></button></div>`;
         container.appendChild(row);
         bindProductSearch(row);

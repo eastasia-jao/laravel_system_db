@@ -173,6 +173,11 @@ Route::middleware(['auth', 'trusted-device', 'idle-timeout', 'password.changed']
         });
         Route::post('/configuration/store-hub', [ConfigurationController::class, 'storeHub'])->name('units.storeHub');
 
+        Route::post('/documentation-branches', [ConfigurationController::class, 'storeDocumentationBranch'])
+            ->name('documentation-branches.store');
+        Route::patch('/documentation-branches/{documentationBranch}/toggle', [ConfigurationController::class, 'toggleDocumentationBranchStatus'])
+            ->name('documentation-branches.toggle');
+
         // Unit Type Routes
         Route::prefix('unittypes')->name('unittypes.')->group(function () {
             Route::post('/', [UnitTypeController::class, 'store'])->name('store');

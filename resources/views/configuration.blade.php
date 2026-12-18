@@ -65,6 +65,7 @@
         <div class="card shadow-sm p-2 bg-white mb-4">
             <div class="nav d-flex flex-wrap gap-1" id="configTab" role="tablist">
                 <button class="config-nav-link active" data-bs-toggle="tab" data-bs-target="#tab-hubs" data-tab-name="hubs" type="button">Store Hubs</button>
+                <button class="config-nav-link" data-bs-toggle="tab" data-bs-target="#tab-documentation-branches" data-tab-name="documentation-branches" type="button">Documentation Branches</button>
                 <button class="config-nav-link" data-bs-toggle="tab" data-bs-target="#tab-brands" data-tab-name="brands" type="button">Brands</button>
                 <button class="config-nav-link" data-bs-toggle="tab" data-bs-target="#tab-retail" data-tab-name="retail" type="button">Retail Dept & Group</button>
                 <button class="config-nav-link" data-bs-toggle="tab" data-bs-target="#tab-units" data-tab-name="units" type="button">Unit Types</button>
@@ -153,6 +154,53 @@
                             @endif
                         </div>
                     </div>
+                </div>
+            </div>
+
+            <!-- Documentation-only branch registry -->
+            <div class="tab-pane fade" id="tab-documentation-branches" role="tabpanel">
+                <div class="card shadow-sm border-0 p-4 d-flex flex-column" style="min-height: 480px;">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+                        <div>
+                            <h5 class="fw-bold text-dark mb-1">Documentation Branches</h5>
+                            <p class="small text-muted mb-0">Names used on HO stock-transfer documents only. These branches do not own product inventory.</p>
+                        </div>
+                        @if(auth()->user()->role === 'admin')
+                            <form method="POST" action="{{ route('documentation-branches.store') }}" class="d-flex flex-wrap gap-2 align-items-start">
+                                @csrf
+                                <input name="name" class="form-control form-control-sm" placeholder="Branch name" required style="width: 220px; text-transform: uppercase;">
+                                <input name="code" class="form-control form-control-sm" placeholder="Code" required style="width: 120px; text-transform: uppercase;">
+                                <button class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i>Add Branch</button>
+                            </form>
+                        @endif
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead><tr class="text-muted text-uppercase"><th>Code</th><th>Branch Name</th><th class="text-center">Status</th>@if(auth()->user()->role === 'admin')<th class="text-center">Action</th>@endif</tr></thead>
+                            <tbody>
+                                @forelse($documentationBranches as $branch)
+                                    <tr>
+                                        <td class="fw-bold font-monospace">{{ $branch->code }}</td>
+                                        <td class="fw-semibold">{{ $branch->name }}</td>
+                                        <td class="text-center"><span class="badge {{ $branch->status === 'active' ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning' }}">{{ ucfirst($branch->status) }}</span></td>
+                                        @if(auth()->user()->role === 'admin')
+                                            <td class="text-center">
+                                                <form method="POST" action="{{ route('documentation-branches.toggle', $branch) }}">
+                                                    @csrf @method('PATCH')
+                                                    <button class="btn btn-sm btn-light {{ $branch->status === 'active' ? 'text-danger' : 'text-success' }}" title="{{ $branch->status === 'active' ? 'Deactivate' : 'Reactivate' }}">
+                                                        <i class="fa-solid {{ $branch->status === 'active' ? 'fa-ban' : 'fa-circle-check' }}"></i>
+                                                    </button>
+                                                </form>
+                                            </td>
+                                        @endif
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="4" class="text-center text-muted py-4">No documentation branches found.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="mt-auto pt-4">{{ $documentationBranches->appends(['tab' => 'documentation-branches'])->links() }}</div>
                 </div>
             </div>
 
