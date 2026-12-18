@@ -24,8 +24,10 @@ class ProductBulkDeactivateTest extends TestCase
         $page = $this->actingAs($staff)->get(route('products.index', ['hub_id' => $hub->id]));
         $page->assertOk()
             ->assertSee('Select Rows Mode')
-            ->assertSee('Activate Selected')
-            ->assertSee('Deactivate Selected')
+            ->assertSee('id="bulkStatusBtn"', false)
+            ->assertSee('Change Status')
+            ->assertDontSee('id="bulkActivateBtn"', false)
+            ->assertDontSee('id="bulkDeactivateBtn"', false)
             ->assertDontSee('id="bulkDeleteBtn"', false);
 
         $this->post(route('products.bulk-deactivate'), [

@@ -165,11 +165,8 @@
                     <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm fw-semibold px-3 py-2" id="unifiedActionBtn" onclick="handleUnifiedAction()">
                         <i class="fa-solid fa-square-check me-2" id="unifiedBtnIcon"></i> <span id="unifiedBtnLabel">Select Rows Mode</span>
                     </button>
-                    <button type="button" class="btn btn-outline-success btn-sm shadow-sm fw-semibold px-3 py-2 d-none" id="bulkActivateBtn" onclick="confirmBulkActivate()" disabled>
-                        <i class="fa-solid fa-toggle-on me-2"></i><span id="bulkActivateLabel">Activate Selected</span>
-                    </button>
-                    <button type="button" class="btn btn-outline-warning btn-sm shadow-sm fw-semibold px-3 py-2 d-none" id="bulkDeactivateBtn" onclick="confirmBulkDeactivate()" disabled>
-                        <i class="fa-solid fa-toggle-off me-2"></i><span id="bulkDeactivateLabel">Deactivate Selected</span>
+                    <button type="button" class="btn btn-outline-primary btn-sm shadow-sm fw-semibold px-3 py-2 d-none" id="bulkStatusBtn" onclick="confirmBulkStatusChange()" disabled>
+                        <i class="fa-solid fa-toggle-on me-2"></i><span id="bulkStatusLabel">Change Status</span>
                     </button>
                     @can('full-access')
                     <button type="button" class="btn btn-danger btn-sm shadow-sm fw-semibold px-3 py-2 d-none" id="bulkDeleteBtn" onclick="confirmBulkDelete()" disabled>
@@ -478,8 +475,7 @@
         const btn = document.getElementById('unifiedActionBtn');
         const btnIcon = document.getElementById('unifiedBtnIcon');
         const btnLabel = document.getElementById('unifiedBtnLabel');
-        const bulkActivateBtn = document.getElementById('bulkActivateBtn');
-        const bulkDeactivateBtn = document.getElementById('bulkDeactivateBtn');
+        const bulkStatusBtn = document.getElementById('bulkStatusBtn');
         const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
 
         standardCols.forEach(col => col.style.display = isSelectionMode ? 'none' : '');
@@ -491,8 +487,7 @@
             btn.className = 'btn btn-outline-secondary btn-sm shadow-sm fw-semibold px-3 py-2';
             btnIcon.className = 'fa-solid fa-square-xmark me-2';
             btnLabel.textContent = 'Exit Selection Mode';
-            bulkActivateBtn?.classList.remove('d-none');
-            bulkDeactivateBtn?.classList.remove('d-none');
+            bulkStatusBtn?.classList.remove('d-none');
             bulkDeleteBtn?.classList.remove('d-none');
         } else {
             if (actionHeaderText) actionHeaderText.style.display = '';
@@ -500,8 +495,7 @@
             btn.className = 'btn btn-outline-secondary btn-sm shadow-sm fw-semibold px-3 py-2';
             btnIcon.className = 'fa-solid fa-square-check me-2';
             btnLabel.textContent = 'Select Rows Mode';
-            bulkActivateBtn?.classList.add('d-none');
-            bulkDeactivateBtn?.classList.add('d-none');
+            bulkStatusBtn?.classList.add('d-none');
             bulkDeleteBtn?.classList.add('d-none');
             
             document.querySelectorAll('.product-checkbox, #selectAllCheckbox').forEach(cb => cb.checked = false);
@@ -514,17 +508,13 @@
         if (!isSelectionMode) return;
 
         const checkedCount = document.querySelectorAll('.product-checkbox:checked').length;
-        const bulkActivateBtn = document.getElementById('bulkActivateBtn');
-        const bulkActivateLabel = document.getElementById('bulkActivateLabel');
-        const bulkDeactivateBtn = document.getElementById('bulkDeactivateBtn');
-        const bulkDeactivateLabel = document.getElementById('bulkDeactivateLabel');
+        const bulkStatusBtn = document.getElementById('bulkStatusBtn');
+        const bulkStatusLabel = document.getElementById('bulkStatusLabel');
         const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
         const bulkDeleteLabel = document.getElementById('bulkDeleteLabel');
 
-        if (bulkActivateBtn) bulkActivateBtn.disabled = checkedCount === 0;
-        if (bulkActivateLabel) bulkActivateLabel.textContent = checkedCount > 0 ? 'Activate Selected (' + checkedCount + ')' : 'Activate Selected';
-        if (bulkDeactivateBtn) bulkDeactivateBtn.disabled = checkedCount === 0;
-        if (bulkDeactivateLabel) bulkDeactivateLabel.textContent = checkedCount > 0 ? 'Deactivate Selected (' + checkedCount + ')' : 'Deactivate Selected';
+        if (bulkStatusBtn) bulkStatusBtn.disabled = checkedCount === 0;
+        if (bulkStatusLabel) bulkStatusLabel.textContent = checkedCount > 0 ? 'Change Status (' + checkedCount + ')' : 'Change Status';
         if (bulkDeleteBtn) bulkDeleteBtn.disabled = checkedCount === 0;
         if (bulkDeleteLabel) bulkDeleteLabel.textContent = checkedCount > 0 ? 'Delete Selected (' + checkedCount + ')' : 'Delete Selected';
     }
@@ -535,15 +525,16 @@
         form.submit();
     }
 
-    function confirmBulkActivate() {
+    function confirmBulkStatusChange() {
         const checkedCount = document.querySelectorAll('.product-checkbox:checked').length;
         if (checkedCount === 0) return;
 
         Swal.fire({
-            title: 'Activate selected products?',
-            text: checkedCount + ' selected product item(s) will be marked active and available to the applicable inventory workflows.',
+            title: 'Change selected product status',
+            text: 'Choose whether to activate or deactivate the ' + checkedCount + ' selected product item(s).',
             icon: 'question',
             showCancelButton: true,
+            showDenyButton: true,
             buttonsStyling: false,
             customClass: {
                 popup: 'rounded-4 shadow-sm border p-4',
@@ -551,39 +542,16 @@
                 htmlContainer: 'text-muted small mb-4',
                 actions: 'gap-2 w-100 justify-content-center m-0',
                 confirmButton: 'btn btn-success px-4 py-2 rounded-2 fw-semibold',
+                denyButton: 'btn btn-warning px-4 py-2 rounded-2 fw-semibold',
                 cancelButton: 'btn btn-secondary px-4 py-2 rounded-2 fw-semibold'
             },
-            confirmButtonText: 'Yes, Activate',
+            confirmButtonText: 'Activate',
+            denyButtonText: 'Deactivate',
             cancelButtonText: 'Cancel',
             reverseButtons: true
         }).then((result) => {
             if (result.isConfirmed) submitBulkSelection(@json(route('products.bulk-activate')));
-        });
-    }
-
-    function confirmBulkDeactivate() {
-        const checkedCount = document.querySelectorAll('.product-checkbox:checked').length;
-        if (checkedCount === 0) return;
-
-        Swal.fire({
-            title: 'Deactivate selected products?',
-            text: checkedCount + ' selected product item(s) will be marked inactive. You can reactivate them later using the row toggle.',
-            icon: 'warning',
-            showCancelButton: true,
-            buttonsStyling: false,
-            customClass: {
-                popup: 'rounded-4 shadow-sm border p-4',
-                title: 'fs-5 fw-bold text-dark',
-                htmlContainer: 'text-muted small mb-4',
-                actions: 'gap-2 w-100 justify-content-center m-0',
-                confirmButton: 'btn btn-warning px-4 py-2 rounded-2 fw-semibold',
-                cancelButton: 'btn btn-secondary px-4 py-2 rounded-2 fw-semibold'
-            },
-            confirmButtonText: 'Yes, Deactivate',
-            cancelButtonText: 'Cancel',
-            reverseButtons: true
-        }).then((result) => {
-            if (result.isConfirmed) submitBulkSelection(@json(route('products.bulk-deactivate')));
+            if (result.isDenied) submitBulkSelection(@json(route('products.bulk-deactivate')));
         });
     }
 
