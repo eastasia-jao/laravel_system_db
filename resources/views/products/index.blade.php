@@ -165,6 +165,9 @@
                     <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm fw-semibold px-3 py-2" id="unifiedActionBtn" onclick="handleUnifiedAction()">
                         <i class="fa-solid fa-square-check me-2" id="unifiedBtnIcon"></i> <span id="unifiedBtnLabel">Select Rows Mode</span>
                     </button>
+                    <button type="button" class="btn btn-outline-success btn-sm shadow-sm fw-semibold px-3 py-2 d-none" id="bulkActivateBtn" onclick="confirmBulkActivate()" disabled>
+                        <i class="fa-solid fa-toggle-on me-2"></i><span id="bulkActivateLabel">Activate Selected</span>
+                    </button>
                     <button type="button" class="btn btn-outline-warning btn-sm shadow-sm fw-semibold px-3 py-2 d-none" id="bulkDeactivateBtn" onclick="confirmBulkDeactivate()" disabled>
                         <i class="fa-solid fa-toggle-off me-2"></i><span id="bulkDeactivateLabel">Deactivate Selected</span>
                     </button>
@@ -475,6 +478,7 @@
         const btn = document.getElementById('unifiedActionBtn');
         const btnIcon = document.getElementById('unifiedBtnIcon');
         const btnLabel = document.getElementById('unifiedBtnLabel');
+        const bulkActivateBtn = document.getElementById('bulkActivateBtn');
         const bulkDeactivateBtn = document.getElementById('bulkDeactivateBtn');
         const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
 
@@ -487,6 +491,7 @@
             btn.className = 'btn btn-outline-secondary btn-sm shadow-sm fw-semibold px-3 py-2';
             btnIcon.className = 'fa-solid fa-square-xmark me-2';
             btnLabel.textContent = 'Exit Selection Mode';
+            bulkActivateBtn?.classList.remove('d-none');
             bulkDeactivateBtn?.classList.remove('d-none');
             bulkDeleteBtn?.classList.remove('d-none');
         } else {
@@ -495,6 +500,7 @@
             btn.className = 'btn btn-outline-secondary btn-sm shadow-sm fw-semibold px-3 py-2';
             btnIcon.className = 'fa-solid fa-square-check me-2';
             btnLabel.textContent = 'Select Rows Mode';
+            bulkActivateBtn?.classList.add('d-none');
             bulkDeactivateBtn?.classList.add('d-none');
             bulkDeleteBtn?.classList.add('d-none');
             
@@ -508,11 +514,15 @@
         if (!isSelectionMode) return;
 
         const checkedCount = document.querySelectorAll('.product-checkbox:checked').length;
+        const bulkActivateBtn = document.getElementById('bulkActivateBtn');
+        const bulkActivateLabel = document.getElementById('bulkActivateLabel');
         const bulkDeactivateBtn = document.getElementById('bulkDeactivateBtn');
         const bulkDeactivateLabel = document.getElementById('bulkDeactivateLabel');
         const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
         const bulkDeleteLabel = document.getElementById('bulkDeleteLabel');
 
+        if (bulkActivateBtn) bulkActivateBtn.disabled = checkedCount === 0;
+        if (bulkActivateLabel) bulkActivateLabel.textContent = checkedCount > 0 ? 'Activate Selected (' + checkedCount + ')' : 'Activate Selected';
         if (bulkDeactivateBtn) bulkDeactivateBtn.disabled = checkedCount === 0;
         if (bulkDeactivateLabel) bulkDeactivateLabel.textContent = checkedCount > 0 ? 'Deactivate Selected (' + checkedCount + ')' : 'Deactivate Selected';
         if (bulkDeleteBtn) bulkDeleteBtn.disabled = checkedCount === 0;
@@ -523,6 +533,32 @@
         const form = document.getElementById('bulkProductForm');
         form.action = action;
         form.submit();
+    }
+
+    function confirmBulkActivate() {
+        const checkedCount = document.querySelectorAll('.product-checkbox:checked').length;
+        if (checkedCount === 0) return;
+
+        Swal.fire({
+            title: 'Activate selected products?',
+            text: checkedCount + ' selected product item(s) will be marked active and available to the applicable inventory workflows.',
+            icon: 'question',
+            showCancelButton: true,
+            buttonsStyling: false,
+            customClass: {
+                popup: 'rounded-4 shadow-sm border p-4',
+                title: 'fs-5 fw-bold text-dark',
+                htmlContainer: 'text-muted small mb-4',
+                actions: 'gap-2 w-100 justify-content-center m-0',
+                confirmButton: 'btn btn-success px-4 py-2 rounded-2 fw-semibold',
+                cancelButton: 'btn btn-secondary px-4 py-2 rounded-2 fw-semibold'
+            },
+            confirmButtonText: 'Yes, Activate',
+            cancelButtonText: 'Cancel',
+            reverseButtons: true
+        }).then((result) => {
+            if (result.isConfirmed) submitBulkSelection(@json(route('products.bulk-activate')));
+        });
     }
 
     function confirmBulkDeactivate() {

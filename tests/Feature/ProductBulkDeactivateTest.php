@@ -24,6 +24,7 @@ class ProductBulkDeactivateTest extends TestCase
         $page = $this->actingAs($staff)->get(route('products.index', ['hub_id' => $hub->id]));
         $page->assertOk()
             ->assertSee('Select Rows Mode')
+            ->assertSee('Activate Selected')
             ->assertSee('Deactivate Selected')
             ->assertDontSee('id="bulkDeleteBtn"', false);
 
@@ -37,6 +38,26 @@ class ProductBulkDeactivateTest extends TestCase
         $this->assertSame('active', $untouched->fresh()->status);
     }
 
+    public function test_inventory_staff_can_activate_multiple_selected_products(): void
+    {
+        $hub = StoreHub::create(['name' => 'Activation Office', 'code' => 'HO-ACTIVATE', 'status' => 'active', 'is_head_office' => true]);
+        $first = Product::create(['store_hub_id' => $hub->id, 'item_id' => 'ACTIVATE-1', 'name' => 'First Inactive Product', 'stock' => 10, 'status' => 'inactive']);
+        $second = Product::create(['store_hub_id' => $hub->id, 'item_id' => 'ACTIVATE-2', 'name' => 'Second Inactive Product', 'stock' => 10, 'status' => 'inactive']);
+        $alreadyActive = Product::create(['store_hub_id' => $hub->id, 'item_id' => 'ACTIVATE-3', 'name' => 'Active Product', 'stock' => 10, 'status' => 'active']);
+        $untouched = Product::create(['store_hub_id' => $hub->id, 'item_id' => 'ACTIVATE-4', 'name' => 'Untouched Inactive Product', 'stock' => 10, 'status' => 'inactive']);
+        $staff = User::factory()->create(['role' => 'inventory_staff', 'hub_id' => $hub->id]);
+
+        $this->actingAs($staff)
+            ->post(route('products.bulk-activate'), [
+                'product_ids' => [$first->id, $second->id, $alreadyActive->id],
+            ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertSame('active', $first->fresh()->status);
+        $this->assertSame('active', $second->fresh()->status);
+        $this->assertSame('active', $alreadyActive->fresh()->status);
+        $this->assertSame('inactive', $untouched->fresh()->status);
+    }
+
     public function test_sales_staff_cannot_bulk_deactivate_products(): void
     {
         $hub = StoreHub::create(['name' => 'Branch', 'code' => 'BR-BULK', 'status' => 'active']);
@@ -45,6 +66,10 @@ class ProductBulkDeactivateTest extends TestCase
 
         $this->actingAs($salesStaff)
             ->post(route('products.bulk-deactivate'), ['product_ids' => [$product->id]])
+            ->assertForbidden();
+
+        $this->actingAs($salesStaff)
+            ->post(route('products.bulk-activate'), ['product_ids' => [$product->id]])
             ->assertForbidden();
 
         $this->assertSame('active', $product->fresh()->status);
